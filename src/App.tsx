@@ -9,6 +9,7 @@ import { LoginPage } from './pages/LoginPage';
 import { TherapistInputPage } from './pages/TherapistInputPage';
 import { TherapistSessionsPage } from './pages/TherapistSessionsPage';
 import { dataService } from './services/dataService';
+import { configurationError } from './lib/supabase';
 
 type AdminPage = 'recap' | 'verification' | 'master';
 type TherapistPage = 'input' | 'sessions';
@@ -21,6 +22,10 @@ function AuthenticatedShell() {
     year?: number;
     month?: number;
   }>({});
+
+  if (configurationError) {
+    return <main className="mx-auto max-w-lg p-8" role="alert"><h1 className="text-xl font-bold">Konfigurasi diperlukan</h1><p className="mt-3">{configurationError}</p></main>;
+  }
 
   if (loading) {
     return (

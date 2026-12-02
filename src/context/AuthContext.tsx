@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { configurationError, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { dataService } from '../services/dataService';
 import type { Profile } from '../types/domain';
 
@@ -33,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (configurationError) { setLoading(false); return; }
     void loadProfile();
 
     if (isSupabaseConfigured && supabase) {
@@ -43,7 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setProfile(null);
           setLoading(false);
         } else {
-          void loadProfile();
+          // Defer API calls until Supabase releases its auth callback lock.
+          setTimeout(() => { void loadProfile(); }, 0);
         }
       });
       return () => subscription.unsubscribe();

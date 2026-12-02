@@ -73,8 +73,8 @@ export function LoginPage() {
             <p className="font-semibold">Mode Demo (Data Fiktif Lokal)</p>
             <p className="mt-1 text-amber-800">
               Variabel <code className="rounded bg-amber-100 px-1">VITE_SUPABASE_URL</code> dan{' '}
-              <code className="rounded bg-amber-100 px-1">VITE_SUPABASE_PUBLISHABLE_KEY</code> belum
-              diisi. Aplikasi berjalan menggunakan data fiktif di browser.
+              <code className="rounded bg-amber-100 px-1">VITE_SUPABASE_PUBLISHABLE_KEY</code>
+              tidak digunakan. Demo lokal diaktifkan secara eksplisit dan memakai data fiktif di browser.
             </p>
           </div>
         ) : null}

@@ -1,4 +1,6 @@
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isDemoEnabled, isSupabaseConfigured, supabase } from '../lib/supabase';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { readAllRows } from './pagination';
 import type {
   Client,
   CorrectSessionInput,
@@ -430,8 +432,7 @@ interface SupabaseSessionRow extends SessionRecord {
   verifier?: { display_name: string } | null;
 }
 
-function createSupabaseDataService(): DataService {
-  const client = supabase!;
+export function createSupabaseDataService(client: SupabaseClient = supabase!): DataService {
 
   return {
     mode: 'supabase',
@@ -473,23 +474,23 @@ function createSupabaseDataService(): DataService {
       } = await client.auth.getUser();
       if (!user) return null;
 
-      const { data: profile } = await client
+      const { data: profile, error } = await client
         .from('profiles')
         .select('*')
         .eq('id', user.id)
         .eq('is_active', true)
         .maybeSingle();
 
+      if (error) throw new Error(error.message);
       return (profile as Profile | null) ?? null;
     },
 
     async listProfiles() {
-      const { data, error } = await client
+      const query = client
         .from('profiles')
         .select('*')
-        .order('display_name', { ascending: true });
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Profile[];
+        .order('display_name', { ascending: true }).order('id');
+      return readAllRows<Profile>((from, to) => query.range(from, to));
     },
 
     async updateProfile(id, patch) {
@@ -504,12 +505,11 @@ function createSupabaseDataService(): DataService {
     },
 
     async listClients() {
-      const { data, error } = await client
+      const query = client
         .from('clients')
         .select('*')
-        .order('name', { ascending: true });
-      if (error) throw new Error(error.message);
-      return (data ?? []) as Client[];
+        .order('name', { ascending: true }).order('id');
+      return readAllRows<Client>((from, to) => query.range(from, to));
     },
 
     async createClient(name) {
@@ -534,12 +534,11 @@ function createSupabaseDataService(): DataService {
     },
 
     async listServiceTypes() {
-      const { data, error } = await client
+      const query = client
         .from('service_types')
         .select('*')
-        .order('name', { ascending: true });
-      if (error) throw new Error(error.message);
-      return (data ?? []) as ServiceType[];
+        .order('name', { ascending: true }).order('id');
+      return readAllRows<ServiceType>((from, to) => query.range(from, to));
     },
 
     async createServiceType(name) {
@@ -564,9 +563,8 @@ function createSupabaseDataService(): DataService {
     },
 
     async listAssignments() {
-      const { data, error } = await client.from('therapist_clients').select('*');
-      if (error) throw new Error(error.message);
-      return (data ?? []) as TherapistClient[];
+      const query = client.from('therapist_clients').select('*').order('therapist_id').order('client_id');
+      return readAllRows<TherapistClient>((from, to) => query.range(from, to));
     },
 
     async assignClient(therapistId, clientId) {
@@ -599,7 +597,8 @@ function createSupabaseDataService(): DataService {
         `,
         )
         .order('service_date', { ascending: false })
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
 
       if (filter?.startDate) {
         query = query.gte('service_date', filter.startDate);
@@ -614,8 +613,7 @@ function createSupabaseDataService(): DataService {
         query = query.eq('therapist_id', filter.therapistId);
       }
 
-      const { data, error } = await query;
-      if (error) throw new Error(error.message);
+      const data = await readAllRows<SupabaseSessionRow>((from, to) => query.range(from, to));
 
       return ((data ?? []) as SupabaseSessionRow[]).map((row) => ({
         id: row.id,
@@ -644,6 +642,13 @@ function createSupabaseDataService(): DataService {
         data: { user },
       } = await client.auth.getUser();
       if (!user) throw new Error('Anda belum masuk.');
+
+      // Retry can occur after an admin correction or master deactivation.
+      // Read under caller RLS before revalidating the original insert payload.
+      const { data: saved, error: savedError } = await client.from('sessions')
+        .select('*').eq('id', input.id).maybeSingle();
+      if (savedError) throw new Error(savedError.message);
+      if (saved) return { session: saved as SessionRecord, wasDuplicate: true };
 
       const { data, error } = await client
         .from('sessions')
@@ -707,4 +712,4 @@ function createSupabaseDataService(): DataService {
 
 export const dataService: DataService = isSupabaseConfigured
   ? createSupabaseDataService()
-  : createDemoDataService();
+  : isDemoEnabled ? createDemoDataService() : createSupabaseDataService();
