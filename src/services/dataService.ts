@@ -357,6 +357,7 @@ function createDemoDataService(): DataService {
         submitted_by: me.id,
         created_at: ts,
         updated_at: ts,
+        updated_by: me.id,
         verified_by: null,
         verified_at: null,
       };
@@ -387,6 +388,7 @@ function createDemoDataService(): DataService {
       row.service_date = input.service_date;
       row.duration_minutes = input.duration_minutes;
       row.updated_at = new Date().toISOString();
+      row.updated_by = me.id;
       saveDemoStore(store);
       return { ...row };
     },
@@ -408,6 +410,7 @@ function createDemoDataService(): DataService {
       row.verified_by = me.id;
       row.verified_at = ts;
       row.updated_at = ts;
+      row.updated_by = me.id;
       saveDemoStore(store);
       return { ...row };
     },
@@ -569,8 +572,8 @@ function createSupabaseDataService(): DataService {
     async assignClient(therapistId, clientId) {
       const { error } = await client
         .from('therapist_clients')
-        .upsert({ therapist_id: therapistId, client_id: clientId }, { onConflict: 'therapist_id,client_id' });
-      if (error) throw new Error(error.message);
+        .insert({ therapist_id: therapistId, client_id: clientId });
+      if (error && error.code !== '23505') throw new Error(error.message);
     },
 
     async unassignClient(therapistId, clientId) {
@@ -625,6 +628,7 @@ function createSupabaseDataService(): DataService {
         submitted_by: row.submitted_by,
         created_at: row.created_at,
         updated_at: row.updated_at,
+        updated_by: row.updated_by,
         verified_by: row.verified_by,
         verified_at: row.verified_at,
         therapist_name: row.therapist?.display_name ?? 'Terapis',
@@ -650,8 +654,6 @@ function createSupabaseDataService(): DataService {
           service_type_id: input.service_type_id,
           service_date: input.service_date,
           duration_minutes: input.duration_minutes,
-          submitted_by: user.id,
-          status: 'pending',
         })
         .select('*')
         .single();
