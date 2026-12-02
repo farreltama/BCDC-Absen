@@ -42,10 +42,10 @@ export function TherapistSessionsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="page-intro flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 sm:p-7">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Sesi Saya</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Sesi Saya</h2>
+          <p className="mt-1 text-sm">
             Riwayat sesi Anda, termasuk koreksi admin dan status verifikasi terbaru.
           </p>
         </div>

@@ -161,10 +161,10 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
         <div className="mb-5 border-b border-slate-100 pb-4">
-          <h2 className="text-lg font-semibold text-slate-900">Input Sesi Layanan</h2>
+          <h2 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">Catat Sesi Layanan</h2>
           <p className="mt-1 text-sm text-slate-600">
             Satu baris mencatat satu sesi antara Anda dan satu klien. Sesi tersimpan dengan status{' '}
             <span className="font-medium text-amber-800">Menunggu verifikasi</span>.
@@ -323,8 +323,8 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-              <span className="text-[11px] text-slate-400">ID Pengiriman: {submissionId.slice(0, 8)}</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+              <span className="text-xs text-slate-500">Setelah disimpan, sesi menunggu pemeriksaan admin.</span>
               <button
                 type="submit"
                 disabled={submitting}
