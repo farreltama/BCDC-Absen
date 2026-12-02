@@ -44,6 +44,7 @@ export interface SessionRecord {
   submitted_by: string;
   created_at: string;
   updated_at: string;
+  updated_by: string;
   verified_by: string | null;
   verified_at: string | null;
 }

@@ -18,6 +18,7 @@ function makeSession(overrides: Partial<SessionWithDetails>): SessionWithDetails
     submitted_by_name: 'Terapis A',
     created_at: '2026-11-10T08:00:00Z',
     updated_at: '2026-11-10T08:00:00Z',
+    updated_by: 'admin-1',
     verified_by: 'admin-1',
     verified_by_name: 'Admin',
     verified_at: '2026-11-10T09:00:00Z',
