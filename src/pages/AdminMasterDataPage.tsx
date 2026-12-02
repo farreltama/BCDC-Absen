@@ -22,6 +22,9 @@ export function AdminMasterDataPage() {
   const [newServiceName, setNewServiceName] = useState('');
   const [selectedTherapistId, setSelectedTherapistId] = useState('');
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState<{
+    kind: 'client' | 'therapist' | 'service'; id: string; value: string;
+  } | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -143,6 +146,50 @@ export function AdminMasterDataPage() {
     }
   }
 
+  async function handleSaveName(e: FormEvent) {
+    e.preventDefault();
+    if (!editingName?.value.trim()) {
+      setActionError('Nama wajib diisi.');
+      return;
+    }
+    setActionError(null);
+    setBusyKey(editingName.id);
+    try {
+      if (editingName.kind === 'client') {
+        await dataService.updateClient(editingName.id, { name: editingName.value.trim() });
+      } else if (editingName.kind === 'therapist') {
+        await dataService.updateProfile(editingName.id, { display_name: editingName.value.trim() });
+      } else {
+        await dataService.updateServiceType(editingName.id, { name: editingName.value.trim() });
+      }
+      setEditingName(null);
+      await loadAll();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Gagal menyimpan nama.');
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  function nameEditor(kind: 'client' | 'therapist' | 'service', id: string, name: string) {
+    if (editingName?.kind === kind && editingName.id === id) {
+      return (
+        <form onSubmit={handleSaveName} className="flex min-w-[210px] flex-wrap gap-2">
+          <input
+            autoFocus
+            aria-label={`Ubah nama ${kind === 'client' ? 'klien' : kind === 'therapist' ? 'terapis' : 'layanan'}`}
+            value={editingName.value}
+            onChange={(e) => setEditingName({ ...editingName, value: e.target.value })}
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2 py-1 text-sm"
+          />
+          <button type="submit" disabled={busyKey === id} className="rounded-lg bg-teal-600 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50">Simpan</button>
+          <button type="button" onClick={() => setEditingName(null)} className="rounded-lg border border-slate-300 px-2 py-1 text-xs">Batal</button>
+        </form>
+      );
+    }
+    return <span className="font-medium text-slate-900">{name}</span>;
+  }
+
   const therapists = profiles.filter((p) => p.role === 'terapis');
   const assignedClientIdsForSelected = new Set(
     assignments.filter((a) => a.therapist_id === selectedTherapistId).map((a) => a.client_id),
@@ -150,10 +197,10 @@ export function AdminMasterDataPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="page-intro flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 sm:p-7">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Data Master</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Data Master</h2>
+          <p className="mt-1 text-sm">
             Kelola klien, terapis, jenis layanan, dan penugasan. Data nonaktif tetap tersimpan di riwayat.
           </p>
         </div>
@@ -205,6 +252,7 @@ export function AdminMasterDataPage() {
             className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
           >
             <input
+              aria-label="Nama klien baru"
               type="text"
               value={newClientName}
               onChange={(e) => setNewClientName(e.target.value)}
@@ -224,7 +272,7 @@ export function AdminMasterDataPage() {
           {clients.length === 0 ? (
             <EmptyState title="Belum ada data klien" />
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
               <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
                 <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                   <tr>
@@ -236,11 +284,19 @@ export function AdminMasterDataPage() {
                 <tbody className="divide-y divide-slate-100">
                   {clients.map((c) => (
                     <tr key={c.id}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{c.name}</td>
+                      <td className="px-4 py-3">{nameEditor('client', c.id, c.name)}</td>
                       <td className="px-4 py-3">
                         <ActiveBadge active={c.is_active} />
                       </td>
                       <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          disabled={busyKey === c.id}
+                          onClick={() => setEditingName({ kind: 'client', id: c.id, value: c.name })}
+                          className="mr-2 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Ubah nama
+                        </button>
                         <button
                           type="button"
                           disabled={busyKey === c.id}
@@ -268,7 +324,7 @@ export function AdminMasterDataPage() {
           {therapists.length === 0 ? (
             <EmptyState title="Belum ada terapis terdaftar" />
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
               <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
                 <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                   <tr>
@@ -280,11 +336,19 @@ export function AdminMasterDataPage() {
                 <tbody className="divide-y divide-slate-100">
                   {therapists.map((t) => (
                     <tr key={t.id}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{t.display_name}</td>
+                      <td className="px-4 py-3">{nameEditor('therapist', t.id, t.display_name)}</td>
                       <td className="px-4 py-3">
                         <ActiveBadge active={t.is_active} />
                       </td>
                       <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          disabled={busyKey === t.id}
+                          onClick={() => setEditingName({ kind: 'therapist', id: t.id, value: t.display_name })}
+                          className="mr-2 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Ubah nama
+                        </button>
                         <button
                           type="button"
                           disabled={busyKey === t.id}
@@ -308,6 +372,7 @@ export function AdminMasterDataPage() {
             className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
           >
             <input
+              aria-label="Nama jenis layanan baru"
               type="text"
               value={newServiceName}
               onChange={(e) => setNewServiceName(e.target.value)}
@@ -327,7 +392,7 @@ export function AdminMasterDataPage() {
           {serviceTypes.length === 0 ? (
             <EmptyState title="Belum ada jenis layanan" />
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
               <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
                 <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                   <tr>
@@ -339,11 +404,19 @@ export function AdminMasterDataPage() {
                 <tbody className="divide-y divide-slate-100">
                   {serviceTypes.map((st) => (
                     <tr key={st.id}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{st.name}</td>
+                      <td className="px-4 py-3">{nameEditor('service', st.id, st.name)}</td>
                       <td className="px-4 py-3">
                         <ActiveBadge active={st.is_active} />
                       </td>
                       <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          disabled={busyKey === st.id}
+                          onClick={() => setEditingName({ kind: 'service', id: st.id, value: st.name })}
+                          className="mr-2 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Ubah nama
+                        </button>
                         <button
                           type="button"
                           disabled={busyKey === st.id}

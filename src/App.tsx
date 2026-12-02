@@ -44,16 +44,16 @@ function AuthenticatedShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <div className="app-shell min-h-screen">
+      <header className="app-header border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-600 text-white">
+            <div className="brand-mark flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-slate-900">Absensi BCDC</span>
+                <span className="text-base font-bold text-slate-900">BCDC <span className="font-medium text-teal-700">/ Absensi</span></span>
                 {dataService.mode === 'demo' ? (
                   <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                     MODE DEMO
@@ -67,7 +67,7 @@ function AuthenticatedShell() {
             </div>
           </div>
 
-          <nav className="flex flex-wrap items-center gap-1.5">
+          <nav aria-label="Navigasi utama" className="app-nav flex w-full items-center gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:pb-0">
             {isAdmin ? (
               <>
                 <button
@@ -151,7 +151,7 @@ function AuthenticatedShell() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="page-wrap mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
         {isAdmin ? (
           adminPage === 'recap' ? (
             <AdminRecapPage onOpenVerificationQueue={handleOpenVerificationQueue} />

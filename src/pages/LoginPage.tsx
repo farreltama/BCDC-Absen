@@ -55,14 +55,15 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
+    <div className="app-shell flex min-h-screen items-center justify-center px-4 py-10 sm:py-16">
+      <div className="w-full max-w-md space-y-5">
         <div className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
+          <div className="brand-mark mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-600 text-white">
             <ShieldCheck className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Absensi BCDC</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">BCDC / Absensi</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Selamat datang kembali</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
             Masuk dengan akun pribadi untuk mencatat atau memverifikasi sesi layanan.
           </p>
         </div>
@@ -78,9 +79,9 @@ export function LoginPage() {
           </div>
         ) : null}
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_18px_50px_rgba(25,64,57,0.08)] sm:p-8">
           {displayedError ? (
-            <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+            <div role="alert" className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               <span>{displayedError}</span>
             </div>

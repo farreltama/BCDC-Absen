@@ -137,10 +137,10 @@ export function AdminVerificationPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="page-intro flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 sm:p-7">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Verifikasi & Koreksi Sesi</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Verifikasi & Koreksi Sesi</h2>
+          <p className="mt-1 text-sm">
             Periksa dan koreksi sesi berstatus Menunggu verifikasi sebelum memverifikasi ke rekap.
           </p>
         </div>
@@ -207,7 +207,7 @@ export function AdminVerificationPage({
         </div>
       </div>
 
-      {actionError ? <ErrorState message={actionError} onRetry={() => void loadData()} /> : null}
+      {actionError && !editing ? <ErrorState message={actionError} onRetry={() => void loadData()} /> : null}
 
       {loading ? (
         <LoadingState message="Memuat antrean verifikasi..." />
@@ -289,11 +289,11 @@ export function AdminVerificationPage({
       )}
 
       {editing ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="correction-title" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">Koreksi Sesi</h3>
+                <h3 id="correction-title" className="text-base font-semibold text-slate-900">Koreksi Sesi</h3>
                 <p className="text-xs text-slate-500">
                   Menyimpan koreksi tetap mempertahankan status Menunggu verifikasi.
                 </p>
@@ -301,6 +301,7 @@ export function AdminVerificationPage({
               <button
                 type="button"
                 onClick={() => setEditing(null)}
+                aria-label="Tutup pemeriksaan sesi"
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-5 w-5" />
@@ -308,6 +309,7 @@ export function AdminVerificationPage({
             </div>
 
             <form onSubmit={handleSaveCorrection} className="space-y-4">
+              {actionError ? <ErrorState message={actionError} /> : null}
               <div>
                 <label className="block text-xs font-medium text-slate-700">Terapis</label>
                 <select
