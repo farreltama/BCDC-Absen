@@ -1,0 +1,173 @@
+import { useState, type FormEvent } from 'react';
+import { AlertCircle, KeyRound, RotateCcw, ShieldCheck } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { dataService } from '../services/dataService';
+import { DEMO_ACCOUNTS } from '../services/demoData';
+
+export function LoginPage() {
+  const { signIn, error: authError, clearError } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [demoResetDone, setDemoResetDone] = useState(false);
+
+  const isDemo = dataService.mode === 'demo';
+  const displayedError = localError ?? authError;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setLocalError(null);
+    clearError();
+    if (!email.trim() || !password) {
+      setLocalError('Email dan kata sandi wajib diisi.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await signIn(email, password);
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Gagal masuk.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleQuickDemoLogin(demoEmail: string, demoPassword: string) {
+    setLocalError(null);
+    clearError();
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+    setSubmitting(true);
+    try {
+      await signIn(demoEmail, demoPassword);
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Gagal masuk mode demo.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleResetDemo() {
+    dataService.resetDemoData?.();
+    setDemoResetDone(true);
+    setTimeout(() => setDemoResetDone(false), 3000);
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
+      <div className="w-full max-w-md space-y-6">
+        <div className="text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Absensi BCDC</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Masuk dengan akun pribadi untuk mencatat atau memverifikasi sesi layanan.
+          </p>
+        </div>
+
+        {isDemo ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+            <p className="font-semibold">Mode Demo (Data Fiktif Lokal)</p>
+            <p className="mt-1 text-amber-800">
+              Variabel <code className="rounded bg-amber-100 px-1">VITE_SUPABASE_URL</code> dan{' '}
+              <code className="rounded bg-amber-100 px-1">VITE_SUPABASE_PUBLISHABLE_KEY</code> belum
+              diisi. Aplikasi berjalan menggunakan data fiktif di browser.
+            </p>
+          </div>
+        ) : null}
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          {displayedError ? (
+            <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <span>{displayedError}</span>
+            </div>
+          ) : null}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@klinik.id"
+                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+                Kata Sandi
+              </label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <KeyRound className="h-4 w-4" />
+              {submitting ? 'Memproses...' : 'Masuk'}
+            </button>
+          </form>
+
+          {isDemo ? (
+            <div className="mt-6 border-t border-slate-200 pt-4">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Akun Uji Cepat
+                </p>
+                <button
+                  type="button"
+                  onClick={handleResetDemo}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset Data Demo
+                </button>
+              </div>
+              {demoResetDone ? (
+                <p className="mt-1 text-xs text-emerald-700">Data demo dikembalikan ke kondisi awal.</p>
+              ) : null}
+              <div className="mt-2.5 grid gap-2">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => handleQuickDemoLogin(acc.email, acc.password)}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs hover:border-teal-300 hover:bg-teal-50/50"
+                  >
+                    <div>
+                      <span className="font-medium text-slate-900">{acc.display_name}</span>
+                      <span className="ml-2 text-slate-500">{acc.email}</span>
+                    </div>
+                    <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-700">
+                      {acc.role}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
