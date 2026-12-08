@@ -35,6 +35,27 @@ declare
   v_before_b12 jsonb;
   v_after_b12 jsonb;
 begin
+  -- Detect master-name/code collisions before any demo reset is attempted.
+  if exists (
+    select 1 from public.service_types s
+    join (values
+      (v_svc_tw, 'TW', 'Terapi Wicara'),
+      (v_svc_e, 'E', 'Evaluasi'),
+      (v_svc_si, 'SI', 'Sensori Integrasi')
+    ) expected(id,code,name)
+      on lower(s.code)=lower(expected.code) or lower(trim(s.name))=lower(trim(expected.name))
+    where s.id<>expected.id
+  ) or exists (
+    select 1 from public.clients c
+    join (values
+      (v_client_a, 'Demo Awan Kertas'),
+      (v_client_b, 'Demo Bulan Kertas'),
+      (v_client_c, 'Demo Bintang Kertas')
+    ) expected(id,name) on lower(trim(c.name))=lower(trim(expected.name))
+    where c.id<>expected.id
+  ) then
+    raise exception 'DEMO_MASTER_CONFLICT: Nama/kode demo sudah dimiliki ID lain. Periksa master sebelum menjalankan seed.';
+  end if;
   select id into v_admin_id from public.profiles where username = 'demo.admin' and role = 'admin';
   if v_admin_id is null then
     raise exception 'DEMO_PREREQ_MISSING: Profil username "demo.admin" (role admin) belum ada. Buat akun Auth & profil via Edge Function terlebih dahulu.';

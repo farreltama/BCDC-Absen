@@ -43,6 +43,65 @@ beforeAll(async () => {
 }, 30000);
 afterAll(async () => { await db.close(); });
 
+it('upgrades populated 0001/0002 without changing legacy columns and rolls back duplicate-name failures', async () => {
+  const upgrade = new PGlite();
+  try {
+    await upgrade.exec(`create role anon; create role authenticated;
+      create schema auth; create table auth.users(id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+      grant usage on schema public, auth to authenticated, anon;`);
+    for (const file of ['0001_initial_schema.sql', '0002_access_hardening.sql']) {
+      await upgrade.exec(readFileSync(`supabase/migrations/${file}`, 'utf8')
+        .replace('create extension if not exists pgcrypto;', ''));
+    }
+    await upgrade.exec(`insert into auth.users values('${admin}'),('${a}');
+      insert into public.profiles(id,display_name,role) values
+        ('${admin}','Legacy Admin','admin'),('${a}','Legacy Therapist','terapis');
+      insert into public.clients(id,name) values('${client}','Legacy Client');
+      insert into public.service_types(id,name) values('${service}','Legacy Service');
+      insert into public.therapist_clients values('${a}','${client}',now());
+      select set_config('request.jwt.claim.sub','${a}',false);
+      insert into public.sessions(id,therapist_id,client_id,service_type_id,service_date,duration_minutes)
+      values('${id(900)}','${a}','${client}','${service}','2026-11-20',30),
+        ('${id(901)}','${a}','${client}','${service}','2026-11-20',45);
+      select set_config('request.jwt.claim.sub','${admin}',false);
+      select public.admin_verify_session(id,updated_at) from public.sessions where id='${id(900)}';`);
+    const tables = ['profiles', 'clients', 'service_types', 'therapist_clients', 'sessions'];
+    const before = new Map<string, Record<string, unknown>[]>();
+    for (const table of tables) {
+      before.set(table, (await upgrade.query<{ row: Record<string, unknown> }>(
+        `select to_jsonb(t) as row from public.${table} t order by to_jsonb(t)::text`)).rows.map(r => r.row));
+    }
+    const migration = readFileSync('supabase/migrations/0003_phase2.sql', 'utf8');
+    await upgrade.exec(`insert into public.clients(id,name) values('${id(902)}',' LEGACY CLIENT '); begin;`);
+    await expect(upgrade.exec(migration)).rejects.toMatchObject({ code: '23505' });
+    await upgrade.exec('rollback');
+    expect((await upgrade.query(`select column_name from information_schema.columns
+      where table_schema='public' and table_name='profiles' and column_name='username'`)).rows).toHaveLength(0);
+    await upgrade.exec(`delete from public.clients where id='${id(902)}'; begin;`);
+    await upgrade.exec(migration);
+    await upgrade.exec('commit');
+    const added = ['username', 'job_title', 'discipline', 'code', 'price_per_session', 'attendance_code', 'unit_price', 'admin_note'];
+    for (const table of tables) {
+      const after = (await upgrade.query<{ row: Record<string, unknown> }>(
+        `select to_jsonb(t) as row from public.${table} t`)).rows.map(({ row }) => {
+          for (const column of added) delete row[column];
+          return row;
+        });
+      expect(after).toEqual(expect.arrayContaining(before.get(table)!));
+      expect(after).toHaveLength(before.get(table)!.length);
+    }
+    expect((await upgrade.query(`select attendance_code,unit_price from public.sessions`)).rows)
+      .toEqual([{ attendance_code: 'hadir', unit_price: 0 }, { attendance_code: 'hadir', unit_price: 0 }]);
+    expect((await upgrade.query(`select tgname from pg_trigger where tgrelid in
+      ('public.profiles'::regclass,'public.service_types'::regclass,'public.sessions'::regclass)
+      and not tgisinternal and tgenabled <> 'O'`)).rows).toHaveLength(0);
+  } finally {
+    await upgrade.close();
+  }
+}, 30000);
+
 it('passes the branch SQL permission and audit suite under authenticated/anon roles', async () => {
   await db.exec(readFileSync('supabase/tests/permissions.sql', 'utf8'));
   await db.exec(readFileSync('supabase/tests/permissions.sql', 'utf8'));
@@ -238,6 +297,13 @@ it('loads demo_desember_2026.sql idempotently and matches Product demo figures',
       [uid, name, role, username]
     );
   }
+
+  // A service created earlier under another ID must be reported before reset.
+  await db.query('insert into public.service_types(id,name,code) values($1,$2,$3)',
+    [id(999), 'Existing conflicting demo service', 'TW']);
+  await expect(db.exec(seedSql)).rejects.toThrow(/DEMO_MASTER_CONFLICT/);
+  await db.exec('rollback');
+  await db.query('delete from public.service_types where id=$1', [id(999)]);
 
   // Run seed twice to prove idempotency
   await db.exec(seedSql);
