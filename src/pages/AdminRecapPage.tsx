@@ -1,3 +1,4 @@
+import { uiError, years } from '../utils/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Calendar, Clock, FileCheck2, Hourglass, RefreshCw, Users, X } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
@@ -17,7 +18,7 @@ import {
 export function AdminRecapPage({
   onOpenVerificationQueue,
 }: {
-  onOpenVerificationQueue: (year: number, month: number) => void;
+  onOpenVerificationQueue?: (year: number, month: number) => void;
 }) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -37,16 +38,16 @@ export function AdminRecapPage({
       const { startDate, nextMonthStartDate } = getMonthDateRange(year, month);
       const [sessionRows, profileRows] = await Promise.all([
         dataService.listSessions({ startDate, nextMonthStartDate }),
-        dataService.listProfiles(),
+        onOpenVerificationQueue ? dataService.listProfiles() : Promise.resolve([]),
       ]);
       setSessions(sessionRows);
       setTherapists(profileRows.filter((p) => p.role === 'terapis'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat rekap bulanan.');
+      setError(uiError(err, 'Gagal memuat rekap bulanan.'));
     } finally {
       setLoading(false);
     }
-  }, [year, month]);
+  }, [year, month, onOpenVerificationQueue]);
 
   useEffect(() => {
     void loadRecap();
@@ -90,7 +91,7 @@ export function AdminRecapPage({
     return Array.from(map.values()).sort((a, b) => a.client_name.localeCompare(b.client_name, 'id'));
   }, [detailFilter, detailSessions]);
 
-  const yearOptions = [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1];
+  const yearOptions = years();
 
   return (
     <div className="space-y-6">
@@ -202,7 +203,7 @@ export function AdminRecapPage({
               </p>
             </button>
 
-            <button
+            {onOpenVerificationQueue && <button
               type="button"
               onClick={() => onOpenVerificationQueue(year, month)}
               className="metric-card pending group rounded-2xl border border-amber-200 bg-amber-50/70 p-5 text-left shadow-sm transition hover:border-amber-300 hover:bg-amber-50"
@@ -215,7 +216,7 @@ export function AdminRecapPage({
               <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-amber-900 group-hover:underline">
                 Buka antrean verifikasi bulan ini <ArrowRight className="h-3 w-3" />
               </p>
-            </button>
+            </button>}
           </div>
 
           {/* Per-Therapist Recap Table */}

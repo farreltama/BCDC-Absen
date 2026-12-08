@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { uiError } from '../utils/ui';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { configurationError, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { dataService } from '../services/dataService';
 import type { Profile } from '../types/domain';
@@ -19,38 +20,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadProfile = useCallback(async () => {
-    setLoading(true);
-    try {
-      const p = await dataService.getCurrentProfile();
-      setProfile(p);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat profil.');
-      setProfile(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  const generation = useRef(0);
   useEffect(() => {
     if (configurationError) { setLoading(false); return; }
-    void loadProfile();
-
-    if (isSupabaseConfigured && supabase) {
-      const {
-        data: { subscription },
-      } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (!session) {
-          setProfile(null);
-          setLoading(false);
-        } else {
-          // Defer API calls until Supabase releases its auth callback lock.
-          setTimeout(() => { void loadProfile(); }, 0);
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh(ticket: number, userId?: string) {
+      try {
+        const next = await dataService.getCurrentProfile();
+        if (generation.current === ticket) {
+          setProfile(next);
+          setError(null);
         }
-      });
-      return () => subscription.unsubscribe();
+      } catch (err) {
+        if (generation.current === ticket) {
+          setError(uiError(err, 'Gagal memuat profil.'));
+          setProfile(previous => previous?.id === userId ? previous : null);
+        }
+      } finally {
+        if (generation.current === ticket) setLoading(false);
+      }
     }
-  }, [loadProfile]);
+    void refresh(++generation.current);
+    const subscription = isSupabaseConfigured && supabase
+      ? supabase.auth.onAuthStateChange((_event, session) => {
+          clearTimeout(timer);
+          const ticket = ++generation.current;
+          if (!session) { setProfile(null); setLoading(false); return; }
+          setProfile(previous => previous?.id === session.user.id ? previous : null);
+          timer = setTimeout(() => void refresh(ticket, session.user.id), 0);
+        }).data.subscription : null;
+    return () => { generation.current++; clearTimeout(timer); subscription?.unsubscribe(); };
+  }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
     setError(null);
@@ -61,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     setError(null);
     await dataService.signOut();
+    generation.current++;
     setProfile(null);
   }, []);
 
