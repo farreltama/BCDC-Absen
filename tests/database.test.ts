@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { computeMonthlyRecap } from '../src/utils/recap';
@@ -34,7 +34,7 @@ beforeAll(async () => {
     grant usage on schema public, auth to authenticated, anon;
     insert into auth.users values ('${admin}','admin-test@example.com'),
       ('${a}','terapis-a-test@example.com'),('${b}','terapis-b-test@example.com');`);
-  for (const name of ['0001_initial_schema.sql', '0002_access_hardening.sql']) {
+  for (const name of readdirSync('supabase/migrations').filter(name => name.endsWith('.sql')).sort()) {
     // gen_random_uuid is built into Postgres; pgcrypto is not needed by these tests.
     await db.exec(readFileSync(`supabase/migrations/${name}`, 'utf8')
       .replace('create extension if not exists pgcrypto;', ''));
@@ -47,10 +47,10 @@ it('passes the branch SQL permission and audit suite under authenticated/anon ro
 });
 
 it('stores same-day sessions, corrects/verifies with version checks and reconciles monthly details', async () => {
-  await db.exec(`insert into profiles(id,display_name,role) values
-    ('${admin}','Admin','admin'),('${a}','A','terapis'),('${b}','B','terapis');
+  await db.exec(`insert into profiles(id,display_name,role,username) values
+    ('${admin}','Admin','admin','admin_test'),('${a}','A','terapis','therapist_a'),('${b}','B','terapis','therapist_b');
     insert into clients(id,name) values('${client}','Klien');
-    insert into service_types(id,name) values('${service}','Layanan');
+    insert into service_types(id,name,code) values('${service}','Layanan','LAY');
     insert into therapist_clients(therapist_id,client_id) values('${a}','${client}'),('${b}','${client}');`);
   await asUser(a);
   await submit(1, a, 30); await submit(2, a, 30);
@@ -94,3 +94,4 @@ it('stores same-day sessions, corrects/verifies with version checks and reconcil
   await expect(submit(5, a, 30)).rejects.toThrow(/row-level security/);
   await db.exec('reset role');
 });
+
