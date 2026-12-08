@@ -18,7 +18,7 @@ export function LoginPage() {
   const isDemo = dataService.mode === 'demo';
   const [accounts, setAccounts] = useState<DemoAccountCard[]>([]);
   useEffect(() => {
-    if (import.meta.env.DEV && isDemo) void import('../services/demoData').then((m) => setAccounts(m.DEMO_ACCOUNTS));
+    if (isDemo) void import('../services/demoData').then((m) => setAccounts(m.DEMO_ACCOUNTS));
   }, [isDemo]);
   const displayedError = localError ?? authError;
 
@@ -77,11 +77,11 @@ export function LoginPage() {
 
         {isDemo ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-            <p className="font-semibold">Mode Demo (Data Fiktif Lokal)</p>
+            <p className="font-semibold">Mode Demo (Data Fiktif di Browser)</p>
             <p className="mt-1 text-amber-800">
               Variabel <code className="rounded bg-amber-100 px-1">VITE_SUPABASE_URL</code> dan{' '}
               <code className="rounded bg-amber-100 px-1">VITE_SUPABASE_PUBLISHABLE_KEY</code>
-              tidak digunakan. Demo lokal diaktifkan secara eksplisit dan memakai data fiktif di browser.
+              tidak digunakan. Data contoh tersimpan di browser perangkat ini.
             </p>
           </div>
         ) : null}

@@ -33,7 +33,7 @@ export interface DemoAccountInfo {
   display_name: string;
 }
 
-export const DEMO_ACCOUNTS: DemoAccountInfo[] = import.meta.env.DEV
+export const DEMO_ACCOUNTS: DemoAccountInfo[] = import.meta.env.VITE_ENABLE_DEMO === "true"
   ? [
       {
         id: "demo-finance",

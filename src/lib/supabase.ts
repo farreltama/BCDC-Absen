@@ -13,7 +13,7 @@ export const isSupabaseConfigured =
     VITE_SUPABASE_PUBLISHABLE_KEY: supabasePublishableKey,
   }).length === 0;
 export const isDemoEnabled =
-  import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO === "true";
+  import.meta.env.VITE_ENABLE_DEMO === "true";
 export const configurationError =
   !isSupabaseConfigured && !isDemoEnabled
     ? "Supabase belum dikonfigurasi. Hubungi pengelola aplikasi untuk mengisi URL dan publishable key Supabase."

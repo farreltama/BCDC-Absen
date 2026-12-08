@@ -1,4 +1,4 @@
-import { isDemoEnabled, isSupabaseConfigured, supabase } from "../lib/supabase";
+import { isDemoEnabled, supabase } from "../lib/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readAllRows } from "./pagination";
 import type {
@@ -618,7 +618,7 @@ export function createSupabaseDataService(
   });
 }
 
-// Vite eliminates this import from production builds.
+// The demo bundle is loaded only when the explicit demo flag is enabled.
 function createLazyDemoService(): DataService {
   let loaded: Promise<DataService> | undefined;
   return new Proxy({ mode: "demo" } as DataService, {
@@ -639,6 +639,6 @@ function createLazyDemoService(): DataService {
 }
 
 export const dataService: DataService =
-  import.meta.env.DEV && isDemoEnabled && !isSupabaseConfigured
+  isDemoEnabled
     ? createLazyDemoService()
     : createSupabaseDataService();
