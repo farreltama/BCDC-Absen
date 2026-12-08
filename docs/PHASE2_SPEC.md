@@ -1,6 +1,47 @@
 # Spesifikasi Fase 2 BCDC-Absen
 
-## SPESIFIKASI FASE 2 BCDC-Absen (disepakati user, 7 Des 2026) — sama untuk kelima chat
+## Cara kerja di klinik
+
+**Terapis dan psikolog** masuk dengan username pribadi. Sesudah melayani klien yang ditugaskan, pilih tanggal layanan, jenis layanan, Hadir atau Ganti, dan menit aktual. Catatan langsung muncul sebagai **Menunggu verifikasi**. Di Sesi Saya, terapis bisa mengikuti hasil pemeriksaan. Buka notifikasi untuk melihat apa yang dikoreksi dan kapan sesi diverifikasi.
+
+**Admin** menyiapkan akun, penugasan, harga, dan jadwal awal di Database. Di Absensi Bulanan, bandingkan baris jadwal dengan hasil hari H. Klik sel untuk melihat semua sesi, termasuk sesi ketiga dan seterusnya. Periksa catatan terapis dari grid atau antrean Verifikasi. Simpan koreksi jika perlu, lalu verifikasi. Untuk hasil yang belum dicatat siapa pun, admin dapat mencatat langsung. Jadwal awal sendiri tidak menambah jumlah sesi atau nilai jasa.
+
+**Finance** memilih bulan layanan untuk melihat nilai jasa yang sudah diverifikasi. Di SPP, catat uang yang benar-benar diterima dan pilih bulan tagihannya. Jika salah catat, batalkan transaksi dengan alasan agar riwayat tetap terlihat. Admin juga dapat menjalankan alur ini. Demo memakai Desember 2026. Operasional dimulai Januari 2027.
+
+## Glosarium hasil hari H
+
+Kolom hitungan berlaku setelah verifikasi. Catatan langsung oleh admin terverifikasi saat disimpan. Harga berasal dari salinan harga pada sesi. Kode layanan seperti TW menjelaskan **layanan apa** yang diberikan atau dijadwalkan. Kode hasil menjelaskan **apa yang terjadi** pada hari itu.
+
+| Kode hasil | Arti dalam pencatatan | Boleh mencatat | Sesi terlaksana | Pendapatan Jasa |
+|---|---|---|---:|---:|
+| Hadir | Klien menjalani sesi biasa | Terapis sendiri, admin | 1 | 1 × harga sesi |
+| Ganti | Klien menjalani sesi pengganti | Terapis sendiri, admin | 1 | 1 × harga sesi |
+| Hutang | Sesi terlaksana yang dicatat sebagai Hutang. Pelunasannya masih terbuka. | Admin | 1 | 1 × harga sesi |
+| Izin | Klien izin dan sesi tidak berlangsung | Admin | 0 | Rp0 |
+| Hangus | Sesi tidak berlangsung dan admin mencatat hasilnya sebagai Hangus | Admin | 0 | 1 × harga sesi |
+
+## Matriks izin
+
+Tanda — berarti akses tersebut tidak diberikan. Kolom menunjukkan tindakan yang diizinkan dengan profil aktif. Finance dapat membaca referensi klien dan layanan untuk laporannya. Menu pengaturan Database khusus admin.
+
+| Menu atau tindakan | Admin | Terapis | Finance |
+|---|---|---|---|
+| Database, ubah klien, jadwal, penugasan, profil, layanan dan harga | Lihat dan kelola | — | — |
+| Buat akun terapis, psikolog, finance atau admin | Ya | — | — |
+| Reset kata sandi akun dari aplikasi | Ya | — | — |
+| Jadwal awal dan data referensi | Semua | Jadwal dan klien penugasan, layanan untuk input | Baca jadwal, klien, layanan dan harga |
+| Input sesi / Sesi Saya | Lihat semua melalui grid | Kirim dan lihat sesi sendiri | — |
+| Absensi Bulanan | Lihat semua, buka sel dan catat hasil | Riwayat sendiri melalui Sesi Saya | Baca data sesi terverifikasi untuk laporan |
+| Catat kode hasil | Kelima kode, langsung terverifikasi | Hadir atau Ganti, menunggu | — |
+| Verifikasi, buka antrean, koreksi atau verifikasi sesi menunggu | Ya | — | — |
+| Notifikasi koreksi dan verifikasi | Tindakannya memicu notifikasi | Baca dan tandai milik sendiri | — |
+| Rekap dan detail sesi penyusun | Lihat semua, termasuk antrean terpisah | — | Baca hasil terverifikasi |
+| Pendapatan Jasa dan rincian | Baca | — | Baca |
+| SPP / Uang Masuk | Baca, input, void dengan alasan | — | Baca, input, void dengan alasan |
+
+## Lampiran teknis bersama
+
+Keputusan disepakati 7 Desember 2026. Bagian A–D menjadi acuan kelima tim.
 
 ### A. Keputusan user (final, jangan diubah tanpa bertanya)
 1. **Alur inti tetap.** Terapis mencatat sesi sendiri. Sesi otomatis muncul di tabel admin sebagai **Menunggu verifikasi**. Admin memeriksa, boleh mengoreksi, lalu memverifikasi. Admin tidak menginput ulang sesi terapis. Admin boleh mencatat sendiri hasil hari H yang tidak dicatat terapis, misalnya Izin atau Hangus.
