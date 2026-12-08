@@ -1,0 +1,4 @@
+﻿[functions.admin-users]
+# The handler verifies the user JWT with auth.getUser and checks an active admin profile.
+# This also supports projects using new asymmetric signing keys.
+verify_jwt = false
