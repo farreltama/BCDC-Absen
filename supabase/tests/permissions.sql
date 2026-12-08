@@ -14,17 +14,17 @@ do $$ begin
   end if;
 end $$;
 
-insert into public.profiles(id, display_name, role) values
-  (current_setting('bcdc.admin_id')::uuid, 'Admin Uji', 'admin'),
-  (current_setting('bcdc.a_id')::uuid, 'Terapis A Uji', 'terapis'),
-  (current_setting('bcdc.b_id')::uuid, 'Terapis B Uji', 'terapis')
+insert into public.profiles(id, display_name, role, username) values
+  (current_setting('bcdc.admin_id')::uuid, 'Admin Uji', 'admin', 'sql_admin'),
+  (current_setting('bcdc.a_id')::uuid, 'Terapis A Uji', 'terapis', 'sql_a'),
+  (current_setting('bcdc.b_id')::uuid, 'Terapis B Uji', 'terapis', 'sql_b')
 on conflict (id) do update set display_name = excluded.display_name,
   role = excluded.role, is_active = true;
 insert into public.clients(id, name) values
   ('00000000-0000-4000-8000-000000000101', 'Klien Fiktif Satu')
 on conflict (id) do update set name = excluded.name, is_active = true;
-insert into public.service_types(id, name) values
-  ('00000000-0000-4000-8000-000000000201', 'Layanan Fiktif')
+insert into public.service_types(id, name, code) values
+  ('00000000-0000-4000-8000-000000000201', 'Layanan Fiktif', 'SQL_TEST')
 on conflict (id) do update set name = excluded.name, is_active = true;
 insert into public.therapist_clients(therapist_id, client_id) values
   (current_setting('bcdc.a_id')::uuid, '00000000-0000-4000-8000-000000000101'),
@@ -37,7 +37,7 @@ insert into public.sessions(id, therapist_id, client_id, service_type_id, servic
   ('00000000-0000-4000-8000-000000000301', current_setting('bcdc.a_id')::uuid, '00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000201', '2026-11-20', 30),
   ('00000000-0000-4000-8000-000000000302', current_setting('bcdc.a_id')::uuid, '00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000201', '2026-11-20', 30);
 do $$ begin
-  if (select count(*) from public.sessions where service_date = '2026-11-20') <> 2 then
+  if (select count(*) from public.sessions where service_date >= '2026-11-01' and service_date < '2026-12-01' and id in ('00000000-0000-4000-8000-000000000301','00000000-0000-4000-8000-000000000302','00000000-0000-4000-8000-000000000303')) <> 2 then
     raise exception 'A must see two legitimate same-day sessions'; end if;
   begin
     insert into public.sessions(id, therapist_id, client_id, service_type_id, service_date, duration_minutes)
@@ -73,7 +73,7 @@ insert into public.sessions(id, therapist_id, client_id, service_type_id, servic
 values ('00000000-0000-4000-8000-000000000303', current_setting('bcdc.b_id')::uuid,
   '00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000201', '2026-11-20', 45);
 do $$ begin
-  if (select count(*) from public.sessions where service_date = '2026-11-20') <> 1 then
+  if (select count(*) from public.sessions where service_date >= '2026-11-01' and service_date < '2026-12-01' and id in ('00000000-0000-4000-8000-000000000301','00000000-0000-4000-8000-000000000302','00000000-0000-4000-8000-000000000303')) <> 1 then
     raise exception 'B should see only B session'; end if;
 end $$;
 
@@ -85,7 +85,7 @@ end $$;
 
 select set_config('request.jwt.claim.sub', current_setting('bcdc.admin_id'), true);
 do $$ declare r public.sessions; begin
-  if (select count(*) from public.sessions where service_date = '2026-11-20') <> 3 then
+  if (select count(*) from public.sessions where service_date >= '2026-11-01' and service_date < '2026-12-01' and id in ('00000000-0000-4000-8000-000000000301','00000000-0000-4000-8000-000000000302','00000000-0000-4000-8000-000000000303')) <> 3 then
     raise exception 'Admin queue should contain three sessions'; end if;
   select * into r from public.sessions where id = '00000000-0000-4000-8000-000000000301';
   r := public.admin_correct_session(r.id, r.updated_at, r.therapist_id, r.client_id,
@@ -127,3 +127,4 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 rollback;
+
