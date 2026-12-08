@@ -32,13 +32,14 @@ export function ErrorState({
   message: string;
   onRetry?: () => void;
 }) {
+  const denied = /FORBIDDEN|permission denied|akses ditolak|tidak diizinkan/i.test(message);
   return (
-    <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800">
+    <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800">
       <div className="flex items-start gap-3">
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
         <div className="flex-1">
-          <p className="text-sm font-medium">Terjadi kesalahan</p>
-          <p className="mt-1 text-sm text-rose-700">{message}</p>
+          <p className="text-sm font-medium">{denied ? 'Akses ditolak' : 'Terjadi kesalahan'}</p>
+          <p className="mt-1 text-sm text-rose-700">{message.replace(/^FORBIDDEN:\s*/, '')}</p>
           {onRetry ? (
             <button
               type="button"

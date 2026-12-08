@@ -1,9 +1,12 @@
-export type UserRole = 'admin' | 'terapis';
+export type UserRole = "admin" | "terapis" | "finance";
 
-export type SessionStatus = 'pending' | 'verified';
+export type SessionStatus = "pending" | "verified";
 
 export interface Profile {
   id: string;
+  username?: string; // Optional for pre-phase-2 profile fixtures. New accounts always have a username.
+  job_title?: string | null;
+  discipline?: string | null;
   display_name: string;
   role: UserRole;
   is_active: boolean;
@@ -20,6 +23,8 @@ export interface Client {
 }
 
 export interface ServiceType {
+  code?: string;
+  price_per_session?: number;
   id: string;
   name: string;
   is_active: boolean;
@@ -34,6 +39,10 @@ export interface TherapistClient {
 }
 
 export interface SessionRecord {
+  // Legacy records default to hadir; absent historical prices contribute zero.
+  attendance_code?: AttendanceCode;
+  unit_price?: number;
+  admin_note?: string | null;
   id: string;
   therapist_id: string;
   client_id: string;
@@ -44,6 +53,7 @@ export interface SessionRecord {
   submitted_by: string;
   created_at: string;
   updated_at: string;
+  updated_by: string;
   verified_by: string | null;
   verified_at: string | null;
 }
@@ -57,6 +67,7 @@ export interface SessionWithDetails extends SessionRecord {
 }
 
 export interface SubmitSessionInput {
+  attendance_code?: "hadir" | "ganti";
   id: string; // Client-generated UUID for idempotency
   client_id: string;
   service_type_id: string;
@@ -65,6 +76,8 @@ export interface SubmitSessionInput {
 }
 
 export interface CorrectSessionInput {
+  attendance_code?: AttendanceCode;
+  admin_note?: string | null;
   session_id: string;
   expected_updated_at: string;
   therapist_id: string;
@@ -99,4 +112,149 @@ export interface RecapDetailFilter {
   client_id?: string;
   group_by_client?: boolean;
   title: string;
+}
+
+export type AttendanceCode = "hadir" | "ganti" | "hutang" | "izin" | "hangus";
+
+export function isDeliveredCode(code: AttendanceCode): boolean {
+  return code === "hadir" || code === "ganti" || code === "hutang";
+}
+
+export function isBillableCode(code: AttendanceCode): boolean {
+  return isDeliveredCode(code) || code === "hangus";
+}
+
+export interface CreateAccountInput {
+  username: string;
+  password: string;
+  display_name: string;
+  role: UserRole;
+  job_title?: string | null;
+  discipline?: string | null;
+}
+
+export interface ServiceTypeInput {
+  name: string;
+  code: string;
+  price_per_session: number;
+}
+
+export interface ClientScheduleInput {
+  client_id: string;
+  weekday: number;
+  service_type_id: string;
+  therapist_id: string | null;
+  start_time: string | null;
+  valid_from: string;
+  valid_to: string | null;
+}
+
+export interface ClientSchedule extends ClientScheduleInput {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  created_by: string;
+  updated_by: string;
+}
+
+export interface RecordSessionInput extends Omit<
+  SubmitSessionInput,
+  "attendance_code"
+> {
+  therapist_id: string;
+  attendance_code: AttendanceCode;
+  admin_note?: string | null;
+}
+
+export interface VerifySessionInput {
+  attendance_code?: AttendanceCode;
+  admin_note?: string | null;
+}
+
+export interface SessionRevision {
+  id: string;
+  session_id: string;
+  kind: "correct" | "verify" | "record";
+  changed_by: string;
+  changed_at: string;
+  before: SessionRecord | null;
+  after: SessionRecord;
+}
+
+export interface AppNotification {
+  id: string;
+  recipient_id: string;
+  session_id: string;
+  kind: "session_corrected" | "session_verified";
+  payload: {
+    before?: SessionRecord | null;
+    after?: SessionRecord;
+    [key: string]: unknown;
+  };
+  created_at: string;
+  read_at: string | null;
+}
+
+export type PaymentMethod = "tunai" | "transfer" | "lainnya";
+
+export interface RecordPaymentInput {
+  id: string;
+  client_id: string;
+  billing_month: string; // YYYY-MM or YYYY-MM-01
+  received_on: string;
+  amount: number;
+  method: PaymentMethod;
+  note?: string | null;
+}
+
+export interface Payment extends RecordPaymentInput {
+  recorded_by: string;
+  created_at: string;
+  updated_at: string;
+  voided_at: string | null;
+  voided_by: string | null;
+  void_reason: string | null;
+}
+
+export interface RevenueRow {
+  id: string;
+  name: string;
+  service_value: number;
+  delivered_count: number;
+  billable_count: number;
+  sessions: SessionWithDetails[];
+}
+
+export interface MonthlyRevenue {
+  month: string;
+  service_value: number;
+  by_service: RevenueRow[];
+  by_client: RevenueRow[];
+  by_therapist: RevenueRow[];
+  sessions: SessionWithDetails[];
+}
+
+export interface PaymentSummaryRow {
+  client_id: string;
+  client_name: string;
+  service_value: number;
+  money_received: number;
+  difference: number; // service_value - money_received
+  sessions: SessionWithDetails[];
+  payments: Payment[];
+}
+
+export interface MonthlyPaymentSummary {
+  month: string;
+  service_value: number;
+  money_received: number;
+  difference: number;
+  clients: PaymentSummaryRow[];
+}
+
+export interface MonthlyAttendance {
+  month: string;
+  clients: Client[];
+  schedules: ClientSchedule[];
+  sessions: SessionWithDetails[]; // All sessions, including more than two per day.
 }

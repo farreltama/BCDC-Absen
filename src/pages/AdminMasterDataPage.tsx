@@ -1,428 +1,477 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Plus, RefreshCw, UserPlus } from 'lucide-react';
-import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
-import { ActiveBadge } from '../components/StatusBadge';
+import { useCallback, useState, type ReactNode } from 'react';
 import { dataService } from '../services/dataService';
-import type { Client, Profile, ServiceType, TherapistClient } from '../types/domain';
+import { phase2Service } from '../utils/phase2Bridge';
+import type { ClientSchedule, Client, Profile, ServiceType, UserRole } from '../types/domain';
+import { Intro, NoRows, useResource, useAction } from '../components/Clinic';
+import { Modal } from '../components/Modal';
+import { rupiah } from '../utils/monthly';
+import { getTodayIsoDate } from '../utils/recap';
 
-type MasterTab = 'clients' | 'therapists' | 'services' | 'assignments';
+const tabs = ['Klien', 'Terapis & Psikolog', 'Jenis Layanan', 'Penugasan', 'Akun Admin/Finance'] as const;
+type Editor =
+  | { kind: 'client'; row?: Client }
+  | { kind: 'service'; row?: ServiceType }
+  | { kind: 'profile'; row?: Profile }
+  | { kind: 'password' | 'active'; row: Profile }
+  | { kind: 'schedule'; client: Client; row?: ClientSchedule }
+  | { kind: 'end'; row: ClientSchedule };
+
+const weekdays = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const value = (f: FormData, key: string) => String(f.get(key) ?? '').trim();
+
+function EditorForm({
+  children,
+  save,
+  done,
+  label = 'Simpan',
+}: {
+  children: ReactNode;
+  save: (f: FormData) => Promise<unknown>;
+  done: () => void;
+  label?: string;
+}) {
+  const { run, busy, message } = useAction();
+  return (
+    <form
+      className="clinic-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        void run(async () => {
+          await save(f);
+          done();
+        });
+      }}
+    >
+      {children}
+      {message && <p role="alert">{message}</p>}
+      <button type="submit" className="primary" disabled={busy}>
+        {label}
+      </button>
+    </form>
+  );
+}
 
 export function AdminMasterDataPage() {
-  const [tab, setTab] = useState<MasterTab>('clients');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-
-  const [clients, setClients] = useState<Client[]>([]);
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [serviceTypes, setServiceTypes] = useState<ServiceType[]>([]);
-  const [assignments, setAssignments] = useState<TherapistClient[]>([]);
-
-  const [newClientName, setNewClientName] = useState('');
-  const [newServiceName, setNewServiceName] = useState('');
-  const [selectedTherapistId, setSelectedTherapistId] = useState('');
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setActionError(null);
-    try {
-      const [c, p, s, a] = await Promise.all([
-        dataService.listClients(),
-        dataService.listProfiles(),
-        dataService.listServiceTypes(),
-        dataService.listAssignments(),
-      ]);
-      setClients(c);
-      setProfiles(p);
-      setServiceTypes(s);
-      setAssignments(a);
-
-      const therapists = p.filter((item) => item.role === 'terapis');
-      setSelectedTherapistId((prev) =>
-        therapists.some((t) => t.id === prev) ? prev : (therapists[0]?.id ?? ''),
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat data master.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
-
-  async function handleAddClient(e: FormEvent) {
-    e.preventDefault();
-    if (!newClientName.trim()) return;
-    setActionError(null);
-    setBusyKey('add-client');
-    try {
-      await dataService.createClient(newClientName.trim());
-      setNewClientName('');
-      await loadAll();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Gagal menambah klien.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function handleToggleClient(c: Client) {
-    setActionError(null);
-    setBusyKey(c.id);
-    try {
-      await dataService.updateClient(c.id, { is_active: !c.is_active });
-      await loadAll();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Gagal mengubah status klien.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function handleAddService(e: FormEvent) {
-    e.preventDefault();
-    if (!newServiceName.trim()) return;
-    setActionError(null);
-    setBusyKey('add-service');
-    try {
-      await dataService.createServiceType(newServiceName.trim());
-      setNewServiceName('');
-      await loadAll();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Gagal menambah jenis layanan.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function handleToggleService(st: ServiceType) {
-    setActionError(null);
-    setBusyKey(st.id);
-    try {
-      await dataService.updateServiceType(st.id, { is_active: !st.is_active });
-      await loadAll();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Gagal mengubah status layanan.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function handleToggleTherapist(p: Profile) {
-    setActionError(null);
-    setBusyKey(p.id);
-    try {
-      await dataService.updateProfile(p.id, { is_active: !p.is_active });
-      await loadAll();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Gagal mengubah status terapis.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function handleToggleAssignment(therapistId: string, clientId: string, isAssigned: boolean) {
-    setActionError(null);
-    const key = `${therapistId}:${clientId}`;
-    setBusyKey(key);
-    try {
-      if (isAssigned) {
-        await dataService.unassignClient(therapistId, clientId);
-      } else {
-        await dataService.assignClient(therapistId, clientId);
-      }
-      await loadAll();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Gagal memperbarui penugasan.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  const therapists = profiles.filter((p) => p.role === 'terapis');
-  const assignedClientIdsForSelected = new Set(
-    assignments.filter((a) => a.therapist_id === selectedTherapistId).map((a) => a.client_id),
+  const [tab, setTab] = useState<(typeof tabs)[number]>('Klien');
+  const [editor, edit] = useState<Editor | null>(null);
+  const [selected, setSelected] = useState('');
+  const { data, feedback, reload } = useResource(
+    useCallback(
+      () =>
+        Promise.all([
+          dataService.listClients(),
+          dataService.listProfiles(),
+          dataService.listServiceTypes(),
+          dataService.listAssignments(),
+          phase2Service.listClientSchedule().catch(() => [] as ClientSchedule[]),
+        ]),
+      [],
+    ),
   );
+  const { run, busy, message } = useAction();
+  const done = () => {
+    edit(null);
+    reload();
+  };
+
+  const [clients, profiles, services, assignments, schedules] = data ?? [[], [], [], [], []];
+  const therapists = profiles.filter((p) => p.role === 'terapis');
+  const personnel = tab === tabs[1] ? therapists : profiles.filter((p) => p.role !== 'terapis');
+
+  function status(active: boolean) {
+    return active ? 'Aktif' : 'Nonaktif';
+  }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Data Master</h2>
-          <p className="text-xs text-slate-500">
-            Kelola klien, terapis, jenis layanan, dan penugasan. Data nonaktif tetap tersimpan di riwayat.
-          </p>
-        </div>
+    <section className="clinic-page">
+      <Intro title="Database">
+        <p>Pengaturan klinik: klien, jadwal awal, terapis &amp; psikolog, layanan, penugasan, dan akun.</p>
+      </Intro>
 
-        <button
-          type="button"
-          onClick={() => void loadAll()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Segarkan
-        </button>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            { id: 'clients', label: `Klien (${clients.length})` },
-            { id: 'therapists', label: `Terapis (${therapists.length})` },
-            { id: 'services', label: `Jenis Layanan (${serviceTypes.length})` },
-            { id: 'assignments', label: 'Penugasan Klien–Terapis' },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
-              tab === item.id
-                ? 'bg-teal-600 text-white shadow-sm'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            {item.label}
+      <nav aria-label="Pengaturan klinik" className="clinic-tabs">
+        {tabs.map((t) => (
+          <button key={t} type="button" aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)}>
+            {t}
           </button>
         ))}
-      </div>
+      </nav>
 
-      {actionError ? <ErrorState message={actionError} /> : null}
+      {feedback}
+      {message && <p role="alert">{message}</p>}
 
-      {loading ? (
-        <LoadingState message="Memuat data master..." />
-      ) : error ? (
-        <ErrorState message={error} onRetry={() => void loadAll()} />
-      ) : tab === 'clients' ? (
-        <div className="space-y-4">
-          <form
-            onSubmit={handleAddClient}
-            className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-          >
-            <input
-              type="text"
-              value={newClientName}
-              onChange={(e) => setNewClientName(e.target.value)}
-              placeholder="Nama klien baru..."
-              className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-            <button
-              type="submit"
-              disabled={busyKey === 'add-client' || !newClientName.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
-            >
-              <Plus className="h-4 w-4" />
-              Tambah Klien
-            </button>
-          </form>
+      {data && (
+        <section className="clinic-panel">
+          <header>
+            <h2>{tab}</h2>
+            {tab !== tabs[3] && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => edit({ kind: tab === tabs[0] ? 'client' : tab === tabs[2] ? 'service' : 'profile' })}
+              >
+                Tambah {tab === tabs[0] ? 'klien' : tab === tabs[2] ? 'layanan' : 'akun'}
+              </button>
+            )}
+          </header>
 
-          {clients.length === 0 ? (
-            <EmptyState title="Belum ada data klien" />
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">Nama Klien</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {clients.map((c) => (
-                    <tr key={c.id}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{c.name}</td>
-                      <td className="px-4 py-3">
-                        <ActiveBadge active={c.is_active} />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          disabled={busyKey === c.id}
-                          onClick={() => void handleToggleClient(c)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          {c.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      ) : tab === 'therapists' ? (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-            Akun login staf dibuat melalui Supabase Authentication oleh pengelola, lalu profilnya
-            ditautkan di tabel <code className="rounded bg-slate-200 px-1">profiles</code>. Admin
-            dapat mengaktifkan atau menonaktifkan akses terapis di sini.
-          </div>
+          {tab === tabs[0] &&
+            clients.map((c) => (
+              <article key={c.id} className="clinic-item">
+                <header>
+                  <strong>
+                    {c.name} · {status(c.is_active)}
+                  </strong>
+                  <button type="button" onClick={() => edit({ kind: 'client', row: c })}>
+                    Edit klien
+                  </button>
+                </header>
+                <details>
+                  <summary>Jadwal awal mingguan</summary>
+                  {schedules
+                    .filter((p) => p.client_id === c.id)
+                    .map((p) => (
+                      <div className="clinic-item" key={p.id}>
+                        <p>
+                          {weekdays[p.weekday]} {p.start_time?.slice(0, 5)} ·{' '}
+                          {services.find((st) => st.id === p.service_type_id)?.name} ·{' '}
+                          {profiles.find((t) => t.id === p.therapist_id)?.display_name ?? 'Tanpa terapis'}
+                        </p>
+                        <small>
+                          {p.valid_from} — {p.valid_to ?? 'berlanjut'}
+                        </small>
+                        <div className="actions">
+                          <button type="button" onClick={() => edit({ kind: 'schedule', client: c, row: p })}>
+                            Edit jadwal
+                          </button>
+                          <button type="button" onClick={() => edit({ kind: 'end', row: p })}>
+                            Akhiri jadwal
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  <button type="button" className="text-action" onClick={() => edit({ kind: 'schedule', client: c })}>
+                    Tambah jadwal
+                  </button>
+                </details>
+              </article>
+            ))}
 
-          {therapists.length === 0 ? (
-            <EmptyState title="Belum ada terapis terdaftar" />
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">Nama Terapis</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {therapists.map((t) => (
-                    <tr key={t.id}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{t.display_name}</td>
-                      <td className="px-4 py-3">
-                        <ActiveBadge active={t.is_active} />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          disabled={busyKey === t.id}
-                          onClick={() => void handleToggleTherapist(t)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          {t.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      ) : tab === 'services' ? (
-        <div className="space-y-4">
-          <form
-            onSubmit={handleAddService}
-            className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-          >
-            <input
-              type="text"
-              value={newServiceName}
-              onChange={(e) => setNewServiceName(e.target.value)}
-              placeholder="Nama jenis layanan baru..."
-              className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-            <button
-              type="submit"
-              disabled={busyKey === 'add-service' || !newServiceName.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
-            >
-              <Plus className="h-4 w-4" />
-              Tambah Layanan
-            </button>
-          </form>
+          {tab === tabs[2] &&
+            services.map((st) => (
+              <article key={st.id} className="clinic-item">
+                <header>
+                  <strong>
+                    {st.code} · {st.name}
+                  </strong>
+                  <button type="button" onClick={() => edit({ kind: 'service', row: st })}>
+                    Edit layanan
+                  </button>
+                </header>
+                <p>
+                  {rupiah(st.price_per_session ?? 0)} per sesi · {status(st.is_active)}
+                </p>
+              </article>
+            ))}
 
-          {serviceTypes.length === 0 ? (
-            <EmptyState title="Belum ada jenis layanan" />
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">Jenis Layanan</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {serviceTypes.map((st) => (
-                    <tr key={st.id}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{st.name}</td>
-                      <td className="px-4 py-3">
-                        <ActiveBadge active={st.is_active} />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          disabled={busyKey === st.id}
-                          onClick={() => void handleToggleService(st)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          {st.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {therapists.length === 0 ? (
-            <EmptyState title="Belum ada terapis untuk ditugaskan" />
-          ) : (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex flex-wrap items-center gap-3">
-                <UserPlus className="h-5 w-5 text-teal-600" />
-                <label htmlFor="assign-therapist" className="text-sm font-medium text-slate-700">
-                  Pilih Terapis:
-                </label>
-                <select
-                  id="assign-therapist"
-                  value={selectedTherapistId}
-                  onChange={(e) => setSelectedTherapistId(e.target.value)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                >
-                  {therapists.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.display_name} {!t.is_active ? '(Nonaktif)' : ''}
+          {(tab === tabs[1] || tab === tabs[4]) &&
+            personnel.map((p) => (
+              <article key={p.id} className="clinic-item">
+                <strong>
+                  {p.display_name} · {status(p.is_active)}
+                </strong>
+                <p>{[p.username, p.role, p.job_title, p.discipline].filter(Boolean).join(' · ')}</p>
+                <div className="actions">
+                  <button type="button" onClick={() => edit({ kind: 'profile', row: p })}>
+                    Edit profil
+                  </button>
+                  <button type="button" onClick={() => edit({ kind: 'password', row: p })}>
+                    Reset sandi
+                  </button>
+                  <button type="button" onClick={() => edit({ kind: 'active', row: p })}>
+                    {p.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                  </button>
+                </div>
+              </article>
+            ))}
+
+          {tab === tabs[3] && (
+            <>
+              <label className="clinic-field">
+                Terapis
+                <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+                  <option value="">Pilih terapis</option>
+                  {therapists.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.display_name}
                     </option>
                   ))}
                 </select>
-              </div>
-
-              {clients.length === 0 ? (
-                <EmptyState title="Belum ada klien" />
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {clients.map((c) => {
-                    const isAssigned = assignedClientIdsForSelected.has(c.id);
-                    const key = `${selectedTherapistId}:${c.id}`;
-                    return (
-                      <label
-                        key={c.id}
-                        className={`flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm transition ${
-                          isAssigned
-                            ? 'border-teal-300 bg-teal-50/60 text-slate-900'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <input
-                            type="checkbox"
-                            checked={isAssigned}
-                            disabled={busyKey === key}
-                            onChange={() =>
-                              void handleToggleAssignment(selectedTherapistId, c.id, isAssigned)
-                            }
-                            className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                          />
-                          <span className="font-medium">{c.name}</span>
-                        </div>
-                        {!c.is_active ? <ActiveBadge active={false} /> : null}
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+              </label>
+              {selected &&
+                clients.map((c) => {
+                  const assigned = assignments.some((a) => a.therapist_id === selected && a.client_id === c.id);
+                  return (
+                    <label key={c.id} className="report-line">
+                      {c.name}
+                      <input
+                        type="checkbox"
+                        checked={assigned}
+                        disabled={
+                          busy || (!assigned && (!c.is_active || !therapists.find((t) => t.id === selected)?.is_active))
+                        }
+                        onChange={() =>
+                          void run(async () => {
+                            if (assigned) await dataService.unassignClient(selected, c.id);
+                            else await dataService.assignClient(selected, c.id);
+                            reload();
+                          })
+                        }
+                      />
+                    </label>
+                  );
+                })}
+            </>
           )}
-        </div>
+
+          {tab === tabs[0] && !clients.length && <NoRows />}
+        </section>
       )}
-    </div>
+
+      {editor?.kind === 'client' && (
+        <Modal title={editor.row ? 'Edit klien' : 'Tambah klien'} onClose={() => edit(null)}>
+          <EditorForm
+            done={done}
+            save={(f) =>
+              editor.row
+                ? dataService.updateClient(editor.row.id, { name: value(f, 'name'), is_active: f.has('active') })
+                : dataService.createClient(value(f, 'name'))
+            }
+          >
+            <label>
+              Nama klien
+              <input required name="name" defaultValue={editor.row?.name} />
+            </label>
+            {editor.row && (
+              <label>
+                <input type="checkbox" name="active" defaultChecked={editor.row.is_active} /> Aktif
+              </label>
+            )}
+          </EditorForm>
+        </Modal>
+      )}
+
+      {editor?.kind === 'service' && (
+        <Modal title="Jenis layanan" onClose={() => edit(null)}>
+          <EditorForm
+            done={done}
+            save={(f) => {
+              const input = {
+                name: value(f, 'name'),
+                code: value(f, 'code'),
+                price_per_session: Number(f.get('price')),
+              };
+              return editor.row
+                ? phase2Service.updateServiceType(editor.row.id, { ...input, is_active: f.has('active') })
+                : phase2Service.createServiceType(input);
+            }}
+          >
+            <label>
+              Kode
+              <input required name="code" defaultValue={editor.row?.code} />
+            </label>
+            <label>
+              Nama layanan
+              <input required name="name" defaultValue={editor.row?.name} />
+            </label>
+            <label>
+              Harga per sesi (Rp)
+              <input required name="price" type="number" min="0" step="1" defaultValue={editor.row?.price_per_session} />
+            </label>
+            {editor.row && (
+              <label>
+                <input type="checkbox" name="active" defaultChecked={editor.row.is_active} /> Aktif
+              </label>
+            )}
+          </EditorForm>
+        </Modal>
+      )}
+
+      {editor?.kind === 'profile' && (
+        <Modal title={editor.row ? 'Edit profil' : 'Buat akun'} onClose={() => edit(null)}>
+          <EditorForm
+            done={done}
+            save={(f) => {
+              const fields = {
+                display_name: value(f, 'name'),
+                job_title: value(f, 'job') || null,
+                discipline: value(f, 'discipline') || null,
+              };
+              return editor.row
+                ? phase2Service.updateProfile(editor.row.id, fields)
+                : phase2Service.createAccount({
+                    ...fields,
+                    role: tab === tabs[1] ? 'terapis' : (value(f, 'role') as UserRole),
+                    username: value(f, 'username'),
+                    password: String(f.get('password') ?? ''),
+                  });
+            }}
+          >
+            <label>
+              Nama
+              <input required name="name" defaultValue={editor.row?.display_name} />
+            </label>
+            {tab === tabs[1] && (
+              <>
+                <label>
+                  Jabatan
+                  <input name="job" defaultValue={editor.row?.job_title ?? ''} />
+                </label>
+                <label>
+                  Bidang
+                  <input name="discipline" defaultValue={editor.row?.discipline ?? ''} />
+                </label>
+              </>
+            )}
+            {!editor.row && (
+              <>
+                {tab === tabs[4] && (
+                  <label>
+                    Peran
+                    <select name="role">
+                      <option value="finance">Finance</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </label>
+                )}
+                <label>
+                  Username
+                  <input
+                    required
+                    name="username"
+                    minLength={3}
+                    maxLength={32}
+                    pattern="[a-z0-9._\-]{3,32}"
+                    autoCapitalize="none"
+                    autoComplete="off"
+                  />
+                </label>
+                <label>
+                  Kata sandi awal
+                  <input required type="password" name="password" autoComplete="new-password" />
+                </label>
+              </>
+            )}
+          </EditorForm>
+        </Modal>
+      )}
+
+      {editor?.kind === 'password' && (
+        <Modal title={'Reset sandi · ' + editor.row.display_name} onClose={() => edit(null)}>
+          <EditorForm done={done} save={(f) => phase2Service.resetPassword(editor.row.id, String(f.get('password')))}>
+            <label>
+              Kata sandi baru
+              <input required name="password" type="password" autoComplete="new-password" />
+            </label>
+          </EditorForm>
+        </Modal>
+      )}
+
+      {editor?.kind === 'active' && (
+        <Modal title={(editor.row.is_active ? 'Nonaktifkan' : 'Aktifkan') + ' akun?'} onClose={() => edit(null)}>
+          <EditorForm done={done} save={() => phase2Service.setActive(editor.row.id, !editor.row.is_active)}>
+            <p>
+              {editor.row.display_name} · {editor.row.username}
+            </p>
+          </EditorForm>
+        </Modal>
+      )}
+
+      {editor?.kind === 'schedule' && (
+        <Modal title={'Jadwal awal · ' + editor.client.name} onClose={() => edit(null)}>
+          <EditorForm
+            done={done}
+            save={(f) => {
+              const input = {
+                client_id: editor.client.id,
+                weekday: Number(f.get('day')),
+                service_type_id: value(f, 'service'),
+                therapist_id: value(f, 'therapist') || null,
+                start_time: value(f, 'time') || null,
+                valid_from: value(f, 'from'),
+                valid_to: value(f, 'to') || null,
+              };
+              return editor.row
+                ? phase2Service.updateClientSchedule(editor.row.id, input)
+                : phase2Service.createClientSchedule(input);
+            }}
+          >
+            <label>
+              Hari
+              <select name="day" defaultValue={editor.row?.weekday}>
+                {weekdays.slice(1).map((d, i) => (
+                  <option key={d} value={i + 1}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Layanan
+              <select required name="service" defaultValue={editor.row?.service_type_id ?? ''}>
+                <option value="">Pilih layanan</option>
+                {services
+                  .filter((st) => st.is_active || st.id === editor.row?.service_type_id)
+                  .map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Terapis
+              <select name="therapist" defaultValue={editor.row?.therapist_id ?? ''}>
+                <option value="">Belum ditentukan</option>
+                {therapists.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.display_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Jam mulai
+              <input type="time" name="time" defaultValue={editor.row?.start_time?.slice(0, 5)} />
+            </label>
+            <label>
+              Berlaku sejak
+              <input type="date" required name="from" defaultValue={editor.row?.valid_from ?? getTodayIsoDate()} />
+            </label>
+            <label>
+              Berlaku sampai
+              <input type="date" name="to" defaultValue={editor.row?.valid_to ?? ''} />
+            </label>
+          </EditorForm>
+        </Modal>
+      )}
+
+      {editor?.kind === 'end' && (
+        <Modal title="Akhiri jadwal" onClose={() => edit(null)}>
+          <EditorForm done={done} save={(f) => phase2Service.endClientSchedule(editor.row.id, value(f, 'to'))}>
+            <label>
+              Hari terakhir berlaku
+              <input
+                required
+                name="to"
+                type="date"
+                min={editor.row.valid_from}
+                defaultValue={editor.row.valid_to ?? getTodayIsoDate()}
+              />
+            </label>
+          </EditorForm>
+        </Modal>
+      )}
+    </section>
   );
 }
