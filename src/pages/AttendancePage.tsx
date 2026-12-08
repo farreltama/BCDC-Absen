@@ -1,6 +1,5 @@
 import { Fragment, useCallback, useMemo, useState, type FormEvent } from 'react';
 import { dataService } from '../services/dataService';
-import { phase2Service } from '../utils/phase2Bridge';
 import { attendanceGrid, codeLabels, codes, shortCodes } from '../utils/monthly';
 import { formatDateId } from '../utils/recap';
 import { Intro, NoRows, useAction, usePeriod, useResource } from '../components/Clinic';
@@ -14,7 +13,7 @@ export function AttendancePage() {
     useCallback(
       () =>
         Promise.all([
-          phase2Service.getMonthlyAttendance(year, month),
+          dataService.getMonthlyAttendance(year, month),
           dataService.listProfiles(),
           dataService.listServiceTypes(),
         ]),
@@ -274,7 +273,7 @@ function RecordForm({
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     void run(async () => {
-      await phase2Service.recordSession({
+      await dataService.recordSession({
         id,
         client_id: client,
         service_date: date,

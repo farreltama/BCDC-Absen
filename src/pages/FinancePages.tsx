@@ -1,6 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { dataService } from '../services/dataService';
-import { phase2Service } from '../utils/phase2Bridge';
 import type { Client, Payment, PaymentMethod, SessionWithDetails } from '../types/domain';
 import { balance, codeLabels, rupiah, sessionValue } from '../utils/monthly';
 import { formatDateId, getTodayIsoDate } from '../utils/recap';
@@ -30,7 +29,7 @@ function SessionList({ rows }: { rows: SessionWithDetails[] }) {
 export function RevenuePage() {
   const { year, month, picker } = usePeriod();
   const { data, feedback } = useResource(
-    useCallback(() => phase2Service.getMonthlyRevenue(year, month), [year, month]),
+    useCallback(() => dataService.getMonthlyRevenue(year, month), [year, month]),
   );
   const [detail, setDetail] = useState<{ name: string; rows: SessionWithDetails[] } | null>(null);
 
@@ -95,8 +94,8 @@ export function PaymentsPage() {
     useCallback(
       () =>
         Promise.all([
-          phase2Service.getMonthlyPaymentSummary(year, month),
-          phase2Service.listPayments(billingMonth),
+          dataService.getMonthlyPaymentSummary(year, month),
+          dataService.listPayments(billingMonth),
           dataService.listClients(),
         ]),
       [year, month, billingMonth],
@@ -218,7 +217,7 @@ function PaymentForm({ clients, month, done }: { clients: Client[]; month: strin
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     void run(async () => {
-      await phase2Service.recordPayment({
+      await dataService.recordPayment({
         id,
         client_id: String(f.get('client')),
         billing_month: String(f.get('month')),
@@ -286,7 +285,7 @@ function VoidForm({ payment, done }: { payment: Payment; done: () => void }) {
         const reason = String(new FormData(e.currentTarget).get('reason')).trim();
         if (reason)
           void run(async () => {
-            await phase2Service.voidPayment(payment.id, reason);
+            await dataService.voidPayment(payment.id, reason);
             done();
           });
       }}

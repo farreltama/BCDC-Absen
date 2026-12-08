@@ -1,6 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { dataService } from '../services/dataService';
-import { phase2Service } from '../utils/phase2Bridge';
 import type { ClientSchedule, Client, Profile, ServiceType, UserRole } from '../types/domain';
 import { Intro, NoRows, useResource, useAction } from '../components/Clinic';
 import { Modal } from '../components/Modal';
@@ -64,7 +63,7 @@ export function AdminMasterDataPage() {
           dataService.listProfiles(),
           dataService.listServiceTypes(),
           dataService.listAssignments(),
-          phase2Service.listClientSchedule().catch(() => [] as ClientSchedule[]),
+          dataService.listClientSchedule().catch(() => [] as ClientSchedule[]),
         ]),
       [],
     ),
@@ -272,8 +271,8 @@ export function AdminMasterDataPage() {
                 price_per_session: Number(f.get('price')),
               };
               return editor.row
-                ? phase2Service.updateServiceType(editor.row.id, { ...input, is_active: f.has('active') })
-                : phase2Service.createServiceType(input);
+                ? dataService.updateServiceType(editor.row.id, { ...input, is_active: f.has('active') })
+                : dataService.createServiceType(input);
             }}
           >
             <label>
@@ -308,8 +307,8 @@ export function AdminMasterDataPage() {
                 discipline: value(f, 'discipline') || null,
               };
               return editor.row
-                ? phase2Service.updateProfile(editor.row.id, fields)
-                : phase2Service.createAccount({
+                ? dataService.updateProfile(editor.row.id, fields)
+                : dataService.createAccount({
                     ...fields,
                     role: tab === tabs[1] ? 'terapis' : (value(f, 'role') as UserRole),
                     username: value(f, 'username'),
@@ -368,7 +367,7 @@ export function AdminMasterDataPage() {
 
       {editor?.kind === 'password' && (
         <Modal title={'Reset sandi · ' + editor.row.display_name} onClose={() => edit(null)}>
-          <EditorForm done={done} save={(f) => phase2Service.resetPassword(editor.row.id, String(f.get('password')))}>
+          <EditorForm done={done} save={(f) => dataService.resetPassword(editor.row.id, String(f.get('password')))}>
             <label>
               Kata sandi baru
               <input required name="password" type="password" autoComplete="new-password" />
@@ -379,7 +378,7 @@ export function AdminMasterDataPage() {
 
       {editor?.kind === 'active' && (
         <Modal title={(editor.row.is_active ? 'Nonaktifkan' : 'Aktifkan') + ' akun?'} onClose={() => edit(null)}>
-          <EditorForm done={done} save={() => phase2Service.setActive(editor.row.id, !editor.row.is_active)}>
+          <EditorForm done={done} save={() => dataService.setActive(editor.row.id, !editor.row.is_active)}>
             <p>
               {editor.row.display_name} · {editor.row.username}
             </p>
@@ -402,8 +401,8 @@ export function AdminMasterDataPage() {
                 valid_to: value(f, 'to') || null,
               };
               return editor.row
-                ? phase2Service.updateClientSchedule(editor.row.id, input)
-                : phase2Service.createClientSchedule(input);
+                ? dataService.updateClientSchedule(editor.row.id, input)
+                : dataService.createClientSchedule(input);
             }}
           >
             <label>
@@ -458,7 +457,7 @@ export function AdminMasterDataPage() {
 
       {editor?.kind === 'end' && (
         <Modal title="Akhiri jadwal" onClose={() => edit(null)}>
-          <EditorForm done={done} save={(f) => phase2Service.endClientSchedule(editor.row.id, value(f, 'to'))}>
+          <EditorForm done={done} save={(f) => dataService.endClientSchedule(editor.row.id, value(f, 'to'))}>
             <label>
               Hari terakhir berlaku
               <input

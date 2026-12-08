@@ -16,7 +16,6 @@ import { LoadingState } from './components/StateFeedback';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { dataService } from './services/dataService';
 import { configurationError } from './lib/supabase';
-import { phase2Service } from './utils/phase2Bridge';
 import type { UserRole } from './types/domain';
 
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -98,7 +97,7 @@ function AuthenticatedShell() {
   const refreshUnread = useCallback(async () => {
     if (role !== 'terapis') return;
     try {
-      const count = await phase2Service.countUnreadNotifications();
+      const count = await dataService.countUnreadNotifications();
       setUnreadCount(count);
     } catch {
       // ignore transient polling failure

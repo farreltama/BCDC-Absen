@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
 import { dataService } from '../services/dataService';
-import { phase2Service } from '../utils/phase2Bridge';
 import { codeLabels } from '../utils/monthly';
 import { formatDateId, formatMinutes } from '../utils/recap';
 import { Intro, NoRows, useAction, useResource } from '../components/Clinic';
@@ -47,7 +46,7 @@ export function NotificationsPage({ onReadChange }: { onReadChange?: () => void 
     useCallback(
       () =>
         Promise.all([
-          phase2Service.listNotifications(),
+          dataService.listNotifications(),
           dataService.listClients(),
           dataService.listServiceTypes(),
         ]),
@@ -62,7 +61,7 @@ export function NotificationsPage({ onReadChange }: { onReadChange?: () => void 
   function markRead(ids: string[]) {
     if (ids.length === 0) return;
     void run(async () => {
-      await phase2Service.markNotificationsRead(ids);
+      await dataService.markNotificationsRead(ids);
       reload();
       onReadChange?.();
     });

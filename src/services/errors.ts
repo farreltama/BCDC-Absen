@@ -25,6 +25,13 @@
   NOT_ASSIGNED: "Klien belum ditugaskan kepada terapis ini.",
 };
 
+export const GENERIC_ERROR_MESSAGE =
+  "Proses gagal. Muat ulang dan coba lagi, atau hubungi admin.";
+
+export function isKnownError(error: unknown): boolean {
+  return toFriendlyError(error) !== GENERIC_ERROR_MESSAGE;
+}
+
 export function toFriendlyError(error: unknown): string {
   const detail =
     error && typeof error === "object"
@@ -74,5 +81,5 @@ export function toFriendlyError(error: unknown): string {
     )
   )
     return message;
-  return "Proses gagal. Muat ulang dan coba lagi, atau hubungi admin.";
+  return GENERIC_ERROR_MESSAGE;
 }
