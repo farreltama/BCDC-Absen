@@ -18,7 +18,6 @@ import type {
   VerifySessionInput,
 } from '../types/domain';
 
-// TODO(fase2): menunggu fase2/backend merge implementasi method Fase 2 ke src/services/dataService.ts.
 export interface Phase2DataService extends Omit<DataService, 'createServiceType' | 'verifySession'> {
   createAccount(input: CreateAccountInput): Promise<Profile>;
   resetPassword(userId: string, password: string): Promise<void>;

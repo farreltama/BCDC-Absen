@@ -1,7 +1,10 @@
+import { toFriendlyError } from '../services/errors';
+
 export const years = () => Array.from({ length: new Date().getFullYear() + 2 - 2026 }, (_, i) => 2026 + i);
 
-// TODO(fase2): gunakan toFriendlyError dari fase2/backend setelah di-merge.
 export function uiError(error: unknown, fallback: string): string {
+  const friendly = toFriendlyError(error);
+  if (friendly !== 'Proses gagal. Muat ulang dan coba lagi, atau hubungi admin.') return friendly;
   const message = error instanceof Error ? error.message.trim() : '';
   if (!message) return fallback;
   if (/SESSION_CONFLICT/i.test(message)) {

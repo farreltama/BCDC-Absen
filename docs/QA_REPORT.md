@@ -11,7 +11,7 @@ Acuan skenario: `docs/PHASE2_ACCEPTANCE.md`, `docs/DEMO_DESEMBER_2026.md`, dan `
 | Validasi env build Vercel (`vercel.json`, `scripts/check-env.mjs`) | Siap | Gagal jika `VITE_SUPABASE_URL` atau `VITE_SUPABASE_PUBLISHABLE_KEY` kosong/tidak valid; build lokal & CI tetap lulus |
 | Proyek Supabase hosted | Menunggu input user | Perlu project ref / URL proyek dan `SUPABASE_ACCESS_TOKEN` via `request_secret` |
 | Vercel CLI & Env Preview | Menunggu input user | CLI v68.7.0 terpasang; perlu token Vercel via `request_secret` untuk set env **Preview** |
-| Merge branch Fase 2 (`database` → `backend` → `frontend` → `product`) | Menunggu Tahap B | Dilakukan setelah branch lain siap |
+| Merge branch Fase 2 (`product` → `database` → `backend` → `frontend`) | Selesai | Branch `integrasi-fase2`, commit `7fdc2b7`; 61/61 test dan build lokal lulus |
 
 ---
 
