@@ -1,6 +1,6 @@
-export type UserRole = 'admin' | 'terapis' | 'finance';
+export type UserRole = "admin" | "terapis" | "finance";
 
-export type SessionStatus = 'pending' | 'verified';
+export type SessionStatus = "pending" | "verified";
 
 export interface Profile {
   id: string;
@@ -67,7 +67,7 @@ export interface SessionWithDetails extends SessionRecord {
 }
 
 export interface SubmitSessionInput {
-  attendance_code?: 'hadir' | 'ganti';
+  attendance_code?: "hadir" | "ganti";
   id: string; // Client-generated UUID for idempotency
   client_id: string;
   service_type_id: string;
@@ -114,14 +114,14 @@ export interface RecapDetailFilter {
   title: string;
 }
 
-export type AttendanceCode = 'hadir' | 'ganti' | 'hutang' | 'izin' | 'hangus';
+export type AttendanceCode = "hadir" | "ganti" | "hutang" | "izin" | "hangus";
 
 export function isDeliveredCode(code: AttendanceCode): boolean {
-  return code === 'hadir' || code === 'ganti' || code === 'hutang';
+  return code === "hadir" || code === "ganti" || code === "hutang";
 }
 
 export function isBillableCode(code: AttendanceCode): boolean {
-  return isDeliveredCode(code) || code === 'hangus';
+  return isDeliveredCode(code) || code === "hangus";
 }
 
 export interface CreateAccountInput {
@@ -157,7 +157,10 @@ export interface ClientSchedule extends ClientScheduleInput {
   updated_by: string;
 }
 
-export interface RecordSessionInput extends Omit<SubmitSessionInput, 'attendance_code'> {
+export interface RecordSessionInput extends Omit<
+  SubmitSessionInput,
+  "attendance_code"
+> {
   therapist_id: string;
   attendance_code: AttendanceCode;
   admin_note?: string | null;
@@ -171,7 +174,7 @@ export interface VerifySessionInput {
 export interface SessionRevision {
   id: string;
   session_id: string;
-  kind: 'correct' | 'verify' | 'record';
+  kind: "correct" | "verify" | "record";
   changed_by: string;
   changed_at: string;
   before: SessionRecord | null;
@@ -182,13 +185,17 @@ export interface AppNotification {
   id: string;
   recipient_id: string;
   session_id: string;
-  kind: 'session_corrected' | 'session_verified';
-  payload: { before?: SessionRecord | null; after?: SessionRecord; [key: string]: unknown };
+  kind: "session_corrected" | "session_verified";
+  payload: {
+    before?: SessionRecord | null;
+    after?: SessionRecord;
+    [key: string]: unknown;
+  };
   created_at: string;
   read_at: string | null;
 }
 
-export type PaymentMethod = 'tunai' | 'transfer' | 'lainnya';
+export type PaymentMethod = "tunai" | "transfer" | "lainnya";
 
 export interface RecordPaymentInput {
   id: string;
