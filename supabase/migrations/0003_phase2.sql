@@ -4,13 +4,18 @@ alter table public.profiles add constraint profiles_role_check check (role in ('
 alter table public.profiles add column username text;
 alter table public.profiles add column job_title text;
 alter table public.profiles add column discipline text;
+-- Backfill only new columns, preserving the original business audit timestamps.
+alter table public.profiles disable trigger trg_profiles_updated_at;
 update public.profiles set username = replace(id::text, '-', '');
+alter table public.profiles enable trigger trg_profiles_updated_at;
 alter table public.profiles alter column username set not null;
 alter table public.profiles add constraint profiles_username_check check (username ~ '^[a-z0-9._-]{3,32}$');
 alter table public.profiles add constraint profiles_username_key unique (username);
 alter table public.service_types add column code text;
 alter table public.service_types add column price_per_session integer not null default 0 check (price_per_session >= 0);
+alter table public.service_types disable trigger trg_service_types_updated_at;
 update public.service_types set code = 'LEGACY_' || replace(id::text, '-', '');
+alter table public.service_types enable trigger trg_service_types_updated_at;
 alter table public.service_types alter column code set not null;
 alter table public.service_types add constraint service_types_code_check check (code = trim(code) and length(code) between 1 and 40);
 create unique index clients_normalized_name_key on public.clients (lower(trim(name)));

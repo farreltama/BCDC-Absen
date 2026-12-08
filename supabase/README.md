@@ -71,6 +71,61 @@ Rp1.500.000. Nama/kode master demo harus tersedia untuk ID fixture yang ditetapk
 
 ## Kontrak final untuk integrasi
 
+### Verifikasi upgrade pada proyek berisi data
+
+1. Pastikan status migrasi hosted benar-benar 0001 dan 0002. Jalankan
+   `supabase/tests/phase2_preflight.sql` sebagai pemilik tabel. Dua hasil duplikat
+   harus kosong, kolom `updated_by` wajib NOT NULL, kedua RPC harus ada, dan trigger
+   yang diperiksa harus enabled. Simpan baseline jumlah baris.
+2. Buat backup/salinan database untuk uji upgrade. Tempatkan dump, log, dan cache di
+   Disk D. Simpan snapshot lima tabel lama beserta seluruh kolomnya. Jadwalkan upgrade
+   saat penulisan aplikasi dihentikan agar perbandingan baseline konsisten.
+3. Terapkan 0003 terbaru dalam satu transaksi. Supabase migration runner memakai
+   transaksi per migrasi. Untuk SQL Editor, bungkus seluruh isi file dengan `BEGIN`
+   dan `COMMIT`. Jika terjadi error, jalankan `ROLLBACK` sebelum mencoba lagi.
+4. Bandingkan seluruh kolom lama dan jumlah baris dengan backup. Tambahan username,
+   kode layanan, attendance_code dan harga mengikuti backfill yang didokumentasikan.
+   Perubahan 0003 terbaru mematikan trigger timestamp profil/layanan hanya selama
+   backfill sehingga `updated_at` lama terpelihara. Periksa trigger kembali enabled,
+   RLS sembilan tabel aktif, dan grant RPC/table sesuai kontrak.
+5. Jalankan suite izin di proyek uji dengan empat akun fixture. Suite melakukan
+   rollback. Tes PGlite membuktikan upgrade data pending dan verified, mempertahankan
+   seluruh kolom lama, serta rollback utuh bila nama ternormalisasi bentrok.
+6. Setelah hasil salinan sesuai, gunakan prosedur transaksi yang sama untuk rollout
+   hosted yang disetujui. Seed adalah langkah demo terpisah yang mereset data demo.
+
+Perbaikan ada pada 0003 karena mencegah perubahan timestamp saat upgrade pertama.
+Jika versi 0003 sebelumnya sudah diterapkan, timestamp sebelum backfill hanya dapat
+dipulihkan dari backup yang valid. Jangan menjalankan ulang seluruh 0003 pada skema
+yang sudah Fase 2. Audit ini memverifikasi upgrade lokal, sementara keadaan terbaru
+dan penerapan hosted perlu dicatat oleh Run/QA.
+
+### Urutan akun demo dan konfigurasi signup
+
+Sesudah migrasi, gunakan admin aktif yang sudah tersedia untuk memanggil Edge Function
+`admin-users` dan membuat lima username demo. Periksa akun/profil yang sudah ada terlebih
+dahulu dan gunakan akun tersebut bila username, role, serta ID Auth cocok. Seed mencari
+profil berdasarkan username dan menggunakan ID yang dikembalikan, sehingga tidak membuat
+ulang akun Auth. Seed gagal dengan `DEMO_PREREQ_MISSING` jika profil/role belum sesuai,
+atau `DEMO_MASTER_CONFLICT` jika nama/kode master dimiliki ID lain. Seluruh reset berjalan
+dalam transaksi. Gunakan proyek demo untuk reset tersebut.
+
+Signup publik dapat dimatikan tanpa menutup API Auth Admin `createUser`. Implementasi
+Edge Function saat audit memvalidasi JWT pemanggil dan profil admin aktif, kemudian
+membuat client terpisah dengan `SUPABASE_SERVICE_ROLE_KEY` dan memanggil
+`admin.auth.admin.createUser({ email, password, email_confirm: true })`. Handler signup
+Supabase memeriksa `DisableSignup`, sedangkan handler adminUserCreate memakai otorisasi
+admin. Referensi kode upstream adalah
+[signup.go](https://github.com/supabase/auth/blob/master/internal/api/signup.go) dan
+[admin.go](https://github.com/supabase/auth/blob/master/internal/api/admin.go).
+
+Run/QA dapat membuktikan konfigurasi pada proyek uji dengan mencatat nilai awal,
+menetapkan `disable_signup=true`, memastikan signup anonim ditolak dengan
+`signup_disabled`, membuat akun fiktif melalui Edge Function menggunakan admin aktif,
+kemudian memverifikasi profil dan login akun baru. Ulangi pemanggilan dengan terapis
+untuk memastikan respons 403. Verifikasi runtime hosted ini belum dijalankan dalam audit
+lokal, dan nilai `disable_signup=false` dari laporan QA perlu dibaca ulang sebelum perubahan.
+
 ERD di bawah mencantumkan seluruh kolom dan tipe tabel. Kolom nullable adalah
 `profiles.job_title/discipline`, `client_schedules.therapist_id/start_time/valid_to`,
 `sessions.admin_note/verified_by/verified_at`, `session_revisions.before`,
