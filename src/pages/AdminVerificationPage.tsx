@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Check, Pencil, RefreshCw, X } from 'lucide-react';
+import { SessionActions } from '../components/SessionActions';
+import { uiError, years } from '../utils/ui';
+import { useCallback, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
 import { SessionStatusBadge } from '../components/StatusBadge';
 import { dataService } from '../services/dataService';
@@ -29,16 +31,11 @@ export function AdminVerificationPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Edit modal state
-  const [editing, setEditing] = useState<SessionWithDetails | null>(null);
-  const [editTherapistId, setEditTherapistId] = useState('');
-  const [editClientId, setEditClientId] = useState('');
-  const [editServiceTypeId, setEditServiceTypeId] = useState('');
-  const [editServiceDate, setEditServiceDate] = useState('');
-  const [editDuration, setEditDuration] = useState('');
-
+  const [search, setSearch] = useState('');
+  const [therapist, setTherapist] = useState('');
+  const visible = sessions.filter(s => (!therapist || therapist === s.therapist_id)
+    && s.client_name.toLocaleLowerCase('id-ID').includes(search.trim().toLocaleLowerCase('id-ID')));
   useEffect(() => {
     if (initialYear !== undefined && initialMonth !== undefined) {
       setYear(initialYear);
@@ -51,7 +48,6 @@ export function AdminVerificationPage({
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setActionError(null);
     try {
       const range = filterByMonth ? getMonthDateRange(year, month) : undefined;
       const [sessionRows, profileRows, clientRows, serviceRows] = await Promise.all([
@@ -69,7 +65,7 @@ export function AdminVerificationPage({
       setClients(clientRows);
       setServiceTypes(serviceRows);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat antrean verifikasi.');
+      setError(uiError(err, 'Gagal memuat antrean verifikasi.'));
     } finally {
       setLoading(false);
     }
@@ -79,61 +75,7 @@ export function AdminVerificationPage({
     void loadData();
   }, [loadData]);
 
-  function openEdit(session: SessionWithDetails) {
-    setActionError(null);
-    setEditing(session);
-    setEditTherapistId(session.therapist_id);
-    setEditClientId(session.client_id);
-    setEditServiceTypeId(session.service_type_id);
-    setEditServiceDate(session.service_date);
-    setEditDuration(String(session.duration_minutes));
-  }
-
-  async function handleSaveCorrection(e: FormEvent) {
-    e.preventDefault();
-    if (!editing) return;
-    setActionError(null);
-
-    const parsedDuration = Number(editDuration);
-    if (!Number.isInteger(parsedDuration) || parsedDuration <= 0) {
-      setActionError('Durasi harus bilangan bulat positif (menit).');
-      return;
-    }
-
-    setBusyId(editing.id);
-    try {
-      await dataService.correctSession({
-        session_id: editing.id,
-        expected_updated_at: editing.updated_at,
-        therapist_id: editTherapistId,
-        client_id: editClientId,
-        service_type_id: editServiceTypeId,
-        service_date: editServiceDate,
-        duration_minutes: parsedDuration,
-      });
-      setEditing(null);
-      await loadData();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Gagal menyimpan koreksi.');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleVerify(session: SessionWithDetails) {
-    setActionError(null);
-    setBusyId(session.id);
-    try {
-      await dataService.verifySession(session.id, session.updated_at);
-      await loadData();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Gagal memverifikasi sesi.');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const yearOptions = [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1];
+  const yearOptions = years();
 
   return (
     <div className="space-y-4">
@@ -207,13 +149,19 @@ export function AdminVerificationPage({
         </div>
       </div>
 
-      {actionError && !editing ? <ErrorState message={actionError} onRetry={() => void loadData()} /> : null}
+      <section className="clinic-filters">
+        <label>Cari klien<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <label>Terapis<select value={therapist} onChange={e => setTherapist(e.target.value)}>
+          <option value="">Semua terapis</option>{therapists.map(t => <option key={t.id} value={t.id}>{t.display_name}</option>)}
+        </select></label>
+      </section>
+      {actionError ? <ErrorState message={actionError} onRetry={() => void loadData()} /> : null}
 
       {loading ? (
         <LoadingState message="Memuat antrean verifikasi..." />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void loadData()} />
-      ) : sessions.length === 0 ? (
+      ) : visible.length === 0 ? (
         <EmptyState
           title="Tidak ada sesi pada antrean ini"
           description={
@@ -225,7 +173,7 @@ export function AdminVerificationPage({
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <table className="verification-table min-w-full divide-y divide-slate-200 text-left text-sm">
               <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Tanggal</th>
@@ -238,42 +186,23 @@ export function AdminVerificationPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sessions.map((s) => (
+                {visible.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50/70">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
+                    <td data-label="Tanggal" className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
                       {formatDateId(s.service_date)}
                     </td>
-                    <td className="px-4 py-3 text-slate-800">{s.therapist_name}</td>
-                    <td className="px-4 py-3 text-slate-800">{s.client_name}</td>
-                    <td className="px-4 py-3 text-slate-700">{s.service_type_name}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
+                    <td data-label="Terapis" className="px-4 py-3 text-slate-800">{s.therapist_name}</td>
+                    <td data-label="Klien" className="px-4 py-3 text-slate-800">{s.client_name}</td>
+                    <td data-label="Layanan" className="px-4 py-3 text-slate-700">{s.service_type_name}</td>
+                    <td data-label="Durasi" className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
                       {formatMinutes(s.duration_minutes)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td data-label="Status" className="whitespace-nowrap px-4 py-3">
                       <SessionStatusBadge status={s.status} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <td data-label="Tindakan" className="whitespace-nowrap px-4 py-3 text-right">
                       {s.status === 'pending' ? (
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={busyId === s.id}
-                            onClick={() => openEdit(s)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                            Koreksi
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === s.id}
-                            onClick={() => void handleVerify(s)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            {busyId === s.id ? 'Memproses...' : 'Verifikasi'}
-                          </button>
-                        </div>
+                        <SessionActions session={s} therapists={therapists} clients={clients} serviceTypes={serviceTypes} onChanged={loadData} onMessage={setActionError} />
                       ) : (
                         <span className="text-xs text-slate-400">
                           {s.verified_by_name ? `Oleh ${s.verified_by_name}` : 'Hanya-baca'}
@@ -288,116 +217,6 @@ export function AdminVerificationPage({
         </div>
       )}
 
-      {editing ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="correction-title" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 id="correction-title" className="text-base font-semibold text-slate-900">Koreksi Sesi</h3>
-                <p className="text-xs text-slate-500">
-                  Menyimpan koreksi tetap mempertahankan status Menunggu verifikasi.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                aria-label="Tutup pemeriksaan sesi"
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveCorrection} className="space-y-4">
-              {actionError ? <ErrorState message={actionError} /> : null}
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Terapis</label>
-                <select
-                  value={editTherapistId}
-                  onChange={(e) => setEditTherapistId(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  {therapists.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.display_name} {!t.is_active ? '(Nonaktif)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Klien</label>
-                <select
-                  value={editClientId}
-                  onChange={(e) => setEditClientId(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  {clients.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} {!c.is_active ? '(Nonaktif)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Jenis Layanan</label>
-                <select
-                  value={editServiceTypeId}
-                  onChange={(e) => setEditServiceTypeId(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  {serviceTypes.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {st.name} {!st.is_active ? '(Nonaktif)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Tanggal Layanan</label>
-                  <input
-                    type="date"
-                    value={editServiceDate}
-                    onChange={(e) => setEditServiceDate(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Durasi (menit)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={editDuration}
-                    onChange={(e) => setEditDuration(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setEditing(null)}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={busyId === editing.id}
-                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
-                >
-                  {busyId === editing.id ? 'Menyimpan...' : 'Simpan Koreksi'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

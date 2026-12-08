@@ -1,9 +1,11 @@
+import { uiError, years } from '../utils/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
 import { SessionStatusBadge } from '../components/StatusBadge';
 import { dataService } from '../services/dataService';
 import type { SessionStatus, SessionWithDetails } from '../types/domain';
+import { codeLabels } from '../utils/monthly';
 import { formatDateId, formatMinutes, getMonthDateRange, MONTH_NAMES_ID } from '../utils/recap';
 
 export function TherapistSessionsPage() {
@@ -28,7 +30,7 @@ export function TherapistSessionsPage() {
       });
       setSessions(rows);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat riwayat sesi.');
+      setError(uiError(err, 'Gagal memuat riwayat sesi.'));
     } finally {
       setLoading(false);
     }
@@ -38,7 +40,7 @@ export function TherapistSessionsPage() {
     void loadSessions();
   }, [loadSessions]);
 
-  const yearOptions = [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1];
+  const yearOptions = years();
 
   return (
     <div className="space-y-4">
@@ -123,26 +125,44 @@ export function TherapistSessionsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sessions.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50/70">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
-                      {formatDateId(s.service_date)}
-                    </td>
-                    <td className="px-4 py-3 text-slate-800">{s.client_name}</td>
-                    <td className="px-4 py-3 text-slate-700">{s.service_type_name}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-800">
-                      {formatMinutes(s.duration_minutes)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <SessionStatusBadge status={s.status} />
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
-                      {s.status === 'verified' && s.verified_by_name
-                        ? `Diverifikasi oleh ${s.verified_by_name}`
-                        : '—'}
-                    </td>
-                  </tr>
-                ))}
+                {sessions.map((s) => {
+                  const correctedByAdmin =
+                    Boolean(s.admin_note) || (Boolean(s.updated_by) && s.updated_by !== s.therapist_id);
+                  const code = s.attendance_code ?? 'hadir';
+                  return (
+                    <tr key={s.id} className="hover:bg-slate-50/70">
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
+                        {formatDateId(s.service_date)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-800">{s.client_name}</td>
+                      <td className="px-4 py-3 text-slate-700">
+                        <span>{s.service_type_name}</span>
+                        <span className={`code ${code} ml-2`}>{codeLabels[code]}</span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-800">
+                        {formatMinutes(s.duration_minutes)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <SessionStatusBadge status={s.status} />
+                          {correctedByAdmin && (
+                            <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                              Dikoreksi admin
+                            </span>
+                          )}
+                        </div>
+                        {s.admin_note && (
+                          <p className="mt-1 text-xs text-slate-500">Catatan: {s.admin_note}</p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-500">
+                        {s.status === 'verified' && s.verified_by_name
+                          ? `Diverifikasi oleh ${s.verified_by_name}`
+                          : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

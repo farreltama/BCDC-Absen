@@ -1,3 +1,4 @@
+import { uiError } from '../utils/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, PlusCircle, Send } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
@@ -32,8 +33,9 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
   const [submissionId, setSubmissionId] = useState<string>(() => generateSubmissionUuid());
   const [clientId, setClientId] = useState('');
   const [serviceTypeId, setServiceTypeId] = useState('');
+  const [attendanceCode,setAttendanceCode] = useState<'hadir' | 'ganti'>('hadir');
   const [serviceDate, setServiceDate] = useState(() => getTodayIsoDate());
-  const [durationInput, setDurationInput] = useState('45');
+  const [durationInput, setDurationInput] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -44,8 +46,9 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
     wasDuplicate: boolean;
   } | null>(null);
 
+  const profileId = profile?.id;
   const loadMasterOptions = useCallback(async () => {
-    if (!profile) return;
+    if (!profileId) return;
     setLoading(true);
     setLoadError(null);
     try {
@@ -57,7 +60,7 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
 
       const myAssignedIds = new Set(
         assignments
-          .filter((a: TherapistClient) => a.therapist_id === profile.id)
+          .filter((a: TherapistClient) => a.therapist_id === profileId)
           .map((a: TherapistClient) => a.client_id),
       );
 
@@ -68,17 +71,17 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
       setActiveServices(eligibleServices);
 
       setClientId((prev) =>
-        eligibleClients.some((c) => c.id === prev) ? prev : (eligibleClients[0]?.id ?? ''),
+        eligibleClients.some((c) => c.id === prev) ? prev : '',
       );
       setServiceTypeId((prev) =>
-        eligibleServices.some((s) => s.id === prev) ? prev : (eligibleServices[0]?.id ?? ''),
+        eligibleServices.some((s) => s.id === prev) ? prev : '',
       );
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Gagal memuat daftar klien dan layanan.');
+      setLoadError(uiError(err, 'Gagal memuat daftar klien dan layanan.'));
     } finally {
       setLoading(false);
     }
-  }, [profile]);
+  }, [profileId]);
 
   useEffect(() => {
     void loadMasterOptions();
@@ -86,6 +89,10 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
 
   function handleNewSession() {
     setSubmissionId(generateSubmissionUuid());
+    setAttendanceCode('hadir');
+    setClientId('');
+    setServiceTypeId('');
+    setDurationInput('');
     setSavedResult(null);
     setSubmitError(null);
   }
@@ -115,6 +122,7 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
     setSubmitting(true);
     try {
       const result = await dataService.submitSession({
+        attendance_code: attendanceCode,
         id: submissionId,
         client_id: clientId,
         service_type_id: serviceTypeId,
@@ -133,7 +141,7 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
         wasDuplicate: result.wasDuplicate,
       });
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan sesi.');
+      setSubmitError(uiError(err, 'Gagal menyimpan sesi.'));
     } finally {
       setSubmitting(false);
     }
@@ -227,6 +235,8 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <label className="clinic-field">Kode kehadiran<select value={attendanceCode} onChange={e=>setAttendanceCode(e.target.value as 'hadir'|'ganti')}>
+              <option value="hadir">Hadir</option><option value="ganti">Ganti</option></select></label>
             {submitError ? <ErrorState message={submitError} /> : null}
 
             <div>
@@ -245,11 +255,12 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
                   Klien
                 </label>
                 <select
-                  id="client-select"
+                  id="client-select" required
                   value={clientId}
                   onChange={(e) => setClientId(e.target.value)}
                   className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
                 >
+                  <option value="">Pilih klien</option>
                   {assignedClients.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -263,11 +274,12 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
                   Jenis Layanan
                 </label>
                 <select
-                  id="service-select"
+                  id="service-select" required
                   value={serviceTypeId}
                   onChange={(e) => setServiceTypeId(e.target.value)}
                   className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
                 >
+                  <option value="">Pilih layanan</option>
                   {activeServices.map((st) => (
                     <option key={st.id} value={st.id}>
                       {st.name}

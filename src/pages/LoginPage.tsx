@@ -1,48 +1,55 @@
-import { useState, type FormEvent } from 'react';
+import { uiError } from '../utils/ui';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, KeyRound, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { dataService } from '../services/dataService';
-import { DEMO_ACCOUNTS } from '../services/demoData';
+import type { DemoAccountInfo } from '../services/demoData';
+
+type DemoAccountCard = DemoAccountInfo & { username?: string };
 
 export function LoginPage() {
   const { signIn, error: authError, clearError } = useAuth();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [demoResetDone, setDemoResetDone] = useState(false);
 
   const isDemo = dataService.mode === 'demo';
+  const [accounts, setAccounts] = useState<DemoAccountCard[]>([]);
+  useEffect(() => {
+    if (import.meta.env.DEV && isDemo) void import('../services/demoData').then((m) => setAccounts(m.DEMO_ACCOUNTS));
+  }, [isDemo]);
   const displayedError = localError ?? authError;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setLocalError(null);
     clearError();
-    if (!email.trim() || !password) {
-      setLocalError('Email dan kata sandi wajib diisi.');
+    if (!username.trim() || !password) {
+      setLocalError('Username dan kata sandi wajib diisi.');
       return;
     }
     setSubmitting(true);
     try {
-      await signIn(email, password);
+      await signIn(username, password);
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Gagal masuk.');
+      setLocalError(uiError(err, 'Gagal masuk.'));
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleQuickDemoLogin(demoEmail: string, demoPassword: string) {
+  async function handleQuickDemoLogin(demoUsername: string, demoPassword: string) {
     setLocalError(null);
     clearError();
-    setEmail(demoEmail);
+    setUsername(demoUsername);
     setPassword(demoPassword);
     setSubmitting(true);
     try {
-      await signIn(demoEmail, demoPassword);
+      await signIn(demoUsername, demoPassword);
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Gagal masuk mode demo.');
+      setLocalError(uiError(err, 'Gagal masuk mode demo.'));
     } finally {
       setSubmitting(false);
     }
@@ -89,16 +96,16 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-                Email
+              <label htmlFor="username" className="block text-sm font-medium text-slate-700">
+                Username
               </label>
               <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@klinik.id"
+                id="username"
+                type="text" required autoCapitalize="none" spellCheck={false}
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Username Anda"
                 className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
               />
             </div>
@@ -147,23 +154,26 @@ export function LoginPage() {
                 <p className="mt-1 text-xs text-emerald-700">Data demo dikembalikan ke kondisi awal.</p>
               ) : null}
               <div className="mt-2.5 grid gap-2">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.id}
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => handleQuickDemoLogin(acc.email, acc.password)}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs hover:border-teal-300 hover:bg-teal-50/50"
-                  >
-                    <div>
-                      <span className="font-medium text-slate-900">{acc.display_name}</span>
-                      <span className="ml-2 text-slate-500">{acc.email}</span>
-                    </div>
-                    <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-700">
-                      {acc.role}
-                    </span>
-                  </button>
-                ))}
+                {accounts.map((acc) => {
+                  const loginId = acc.username ?? acc.email;
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleQuickDemoLogin(loginId, acc.password)}
+                      className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs hover:border-teal-300 hover:bg-teal-50/50"
+                    >
+                      <div>
+                        <span className="font-medium text-slate-900">{acc.display_name}</span>
+                        <span className="ml-2 text-slate-500">{loginId}</span>
+                      </div>
+                      <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-700">
+                        {acc.role}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : null}
