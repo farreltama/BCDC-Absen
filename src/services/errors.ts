@@ -25,16 +25,41 @@
   NOT_ASSIGNED: "Klien belum ditugaskan kepada terapis ini.",
 };
 
-export function toFriendlyError(error: unknown): string {
-  const detail =
-    error && typeof error === "object"
-      ? (error as { code?: string; message?: string; details?: string })
-      : {};
+type ErrorDetail = { code?: string; message?: string; details?: string };
+
+function errorSource(error: unknown): string {
+  const detail: ErrorDetail =
+    error && typeof error === "object" ? (error as ErrorDetail) : {};
   const message = typeof error === "string" ? error : (detail.message ?? "");
-  const source = `${detail.code ?? ""} ${message} ${detail.details ?? ""}`;
-  for (const [code, friendly] of Object.entries(messages)) {
-    if (source.includes(code)) return friendly;
+  return `${detail.code ?? ""} ${message} ${detail.details ?? ""}`;
+}
+
+/**
+ * Returns the controlled business error code (for example SESSION_CONFLICT) carried
+ * by the error, or null. Front-end should use this instead of matching message text.
+ */
+export function knownErrorCode(error: unknown): string | null {
+  const source = errorSource(error);
+  for (const code of Object.keys(messages)) {
+    if (source.includes(code)) return code;
   }
+  return null;
+}
+
+/** True when the error is a controlled business error; pass `code` to test one specific code. */
+export function isKnownError(error: unknown, code?: string): boolean {
+  const found = knownErrorCode(error);
+  return code ? found === code : found !== null;
+}
+
+export function toFriendlyError(error: unknown): string {
+  const source = errorSource(error);
+  const message =
+    typeof error === "string"
+      ? error
+      : ((error as ErrorDetail | null)?.message ?? "");
+  const code = knownErrorCode(error);
+  if (code) return messages[code];
   if (
     /23505|already registered|already exists|email_exists|user_already_exists/i.test(
       source,

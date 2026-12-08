@@ -38,12 +38,10 @@ const input = {
 it("uses Auth login then loads the active profile", async () => {
   const profile = { id: "therapist-a", role: "terapis", is_active: true };
   const { service, client, requests } = setup([profile]);
-  const login = vi
-    .spyOn(client.auth, "signInWithPassword")
-    .mockResolvedValue({
-      data: { user: { id: profile.id } },
-      error: null,
-    } as never);
+  const login = vi.spyOn(client.auth, "signInWithPassword").mockResolvedValue({
+    data: { user: { id: profile.id } },
+    error: null,
+  } as never);
   expect(await service.signIn(" Demo.Terapis ", "test-only")).toEqual(profile);
   expect(login).toHaveBeenCalledWith({
     email: usernameToEmail("demo.terapis"),
@@ -109,7 +107,11 @@ import {
   isDeliveredCode,
   type AttendanceCode,
 } from "../src/types/domain";
-import { toFriendlyError } from "../src/services/errors";
+import {
+  isKnownError,
+  knownErrorCode,
+  toFriendlyError,
+} from "../src/services/errors";
 import { validateSupabaseConfiguration } from "../src/lib/supabaseConfig";
 import { createDemoDataService } from "../src/services/demoService";
 
@@ -324,39 +326,62 @@ it.each([
 
 it("validates frontend configuration and rejects privileged keys", () => {
   const url = { VITE_SUPABASE_URL: "https://example.supabase.co" };
+  const b64url = (value: string) =>
+    btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const jwt = (role: string, alg = "HS256", signature = "a".repeat(43)) =>
+    `${b64url(JSON.stringify({ alg, typ: "JWT" }))}.${b64url(JSON.stringify({ role }))}.${signature}`;
+  const accepts = (env: Record<string, string>) =>
+    expect(validateSupabaseConfiguration({ ...url, ...env })).toEqual([]);
+  const rejects = (env: Record<string, string>) =>
+    expect(validateSupabaseConfiguration({ ...url, ...env })).not.toEqual([]);
+
+  accepts({
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abcdefghijklmnopqrstu",
+  });
+  accepts({ VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon") });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: "sb_secret_abcdefghijklmnopqrstu" });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_short" });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: jwt("service_role") });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon", "none") });
+  rejects({
+    VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon", "HS256", "a".repeat(42)),
+  });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: "header.payload.signature" });
+  rejects({
+    VITE_SUPABASE_URL: "http://remote.example.com",
+    VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
+  });
+  rejects({
+    VITE_SUPABASE_URL: "https://example.supabase.co/rest/v1",
+    VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
+  });
+  rejects({
+    VITE_SUPABASE_URL: "https://localhost",
+    VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
+  });
+});
+
+it("accepts local HTTP only when the caller opts in for development", () => {
+  const env = {
+    VITE_SUPABASE_URL: "http://127.0.0.1:54321",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abcdefghijklmnopqrstu",
+  };
+  expect(validateSupabaseConfiguration(env)).not.toEqual([]);
+  expect(validateSupabaseConfiguration(env, { allowLocalHttp: true })).toEqual(
+    [],
+  );
+});
+
+it("maps controlled business errors to stable codes for the UI", () => {
+  expect(knownErrorCode(new Error("SESSION_CONFLICT: stale"))).toBe(
+    "SESSION_CONFLICT",
+  );
   expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abcdefghijklmnop",
-    }),
-  ).toEqual([]);
-  expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_secret_abcdefghijklmnop",
-    }),
-  ).not.toEqual([]);
-  const jwt = (role: string) =>
-    `header.${btoa(JSON.stringify({ role }))}.signature`;
-  expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
-    }),
-  ).toEqual([]);
-  expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_PUBLISHABLE_KEY: jwt("service_role"),
-    }),
-  ).not.toEqual([]);
-  expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_URL: "http://remote.example.com",
-      VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
-    }),
-  ).not.toEqual([]);
+    isKnownError(new Error("SESSION_CONFLICT: stale"), "SESSION_CONFLICT"),
+  ).toBe(true);
+  expect(isKnownError(new Error("FORBIDDEN"), "SESSION_CONFLICT")).toBe(false);
+  expect(isKnownError(new Error("socket hang up"))).toBe(false);
+  expect(knownErrorCode({ message: "relation does not exist" })).toBeNull();
 });
 
 describe("demo phase 2 flows", () => {
@@ -513,26 +538,22 @@ function edgeSetup(
   };
   const caller = {
     auth: {
-      getUser: vi
-        .fn()
-        .mockResolvedValue({
-          data: { user: options.invalidToken ? null : { id: profile.id } },
-          error: null,
-        }),
+      getUser: vi.fn().mockResolvedValue({
+        data: { user: options.invalidToken ? null : { id: profile.id } },
+        error: null,
+      }),
     },
     from: vi.fn(() => callerQuery),
   };
   const adminQuery = {
     insert: vi.fn().mockReturnThis(),
     select: vi.fn().mockReturnThis(),
-    single: vi
-      .fn()
-      .mockResolvedValue({
-        data: options.insertFailure
-          ? null
-          : { id: "new-id", username: "new.user" },
-        error: options.insertFailure ? { code: "23505" } : null,
-      }),
+    single: vi.fn().mockResolvedValue({
+      data: options.insertFailure
+        ? null
+        : { id: "new-id", username: "new.user" },
+      error: options.insertFailure ? { code: "23505" } : null,
+    }),
   };
   const admin = {
     auth: {
@@ -540,11 +561,9 @@ function edgeSetup(
         createUser: vi
           .fn()
           .mockResolvedValue({ data: { user: { id: "new-id" } }, error: null }),
-        deleteUser: vi
-          .fn()
-          .mockResolvedValue({
-            error: options.rollbackFailure ? new Error("private") : null,
-          }),
+        deleteUser: vi.fn().mockResolvedValue({
+          error: options.rollbackFailure ? new Error("private") : null,
+        }),
         updateUserById: vi.fn().mockResolvedValue({ error: null }),
       },
     },

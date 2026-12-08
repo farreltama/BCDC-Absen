@@ -8,6 +8,17 @@ Akun dibuat dengan `email_confirm: true`. Admin pertama harus dibuat oleh pengel
 
 Supabase menyediakan `SUPABASE_URL`, `SUPABASE_ANON_KEY`, dan `SUPABASE_SERVICE_ROLE_KEY` pada Edge Function. Nilai service role hanya dibaca oleh entry point Deno. Isi `APP_ALLOWED_ORIGINS` dengan origin aplikasi yang dipisahkan koma, tanpa trailing slash atau wildcard. Sertakan origin preview hanya ketika dipakai untuk pengujian.
 
+### Daftar secret dan variabel
+
+| Nama | Sumber | Keterangan |
+| --- | --- | --- |
+| `APP_ALLOWED_ORIGINS` | Diisi manual lewat `supabase secrets set` | Wajib. Origin aplikasi dipisahkan koma, tanpa trailing slash atau wildcard. |
+| `SUPABASE_URL` | Disediakan runtime Supabase | Jangan di-set manual. |
+| `SUPABASE_ANON_KEY` | Disediakan runtime Supabase | Dipakai untuk memvalidasi JWT pemanggil. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Disediakan runtime Supabase | Hanya dibaca di sisi function. Jangan pernah masuk frontend, `.env` Vite, atau repo. |
+
+Tidak ada secret yang perlu masuk ke Vercel atau ke variabel `VITE_*`. Frontend hanya membutuhkan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY`.
+
 Jalankan oleh chat Run, Deploy & QA dari checkout integrasi setelah migrasi database terpasang. Ganti placeholder project dan origin dengan konfigurasi lingkungan tujuan.
 
 ```powershell

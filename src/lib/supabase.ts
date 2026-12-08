@@ -7,11 +7,15 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? "";
 const supabasePublishableKey =
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
 
+// Local HTTP Supabase (supabase start) is allowed only in DEV; production builds require HTTPS.
 export const isSupabaseConfigured =
-  validateSupabaseConfiguration({
-    VITE_SUPABASE_URL: supabaseUrl,
-    VITE_SUPABASE_PUBLISHABLE_KEY: supabasePublishableKey,
-  }).length === 0;
+  validateSupabaseConfiguration(
+    {
+      VITE_SUPABASE_URL: supabaseUrl,
+      VITE_SUPABASE_PUBLISHABLE_KEY: supabasePublishableKey,
+    },
+    { allowLocalHttp: import.meta.env.DEV },
+  ).length === 0;
 export const isDemoEnabled =
   import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO === "true";
 export const configurationError =
