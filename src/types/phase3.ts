@@ -35,9 +35,8 @@ export const MONEY_FIELD_NAMES = [
 export type MoneyFieldName = (typeof MONEY_FIELD_NAMES)[number];
 
 /** Compile-time guard: fails the build if T has any money field. */
-export type NoMoney<T> = Extract<keyof T, MoneyFieldName> extends never
-  ? T
-  : never;
+export type NoMoney<T> =
+  Extract<keyof T, MoneyFieldName> extends never ? T : never;
 
 // ------------------------------------------------------------------- services
 
@@ -371,12 +370,7 @@ export interface MonthlyFinanceReport {
 }
 
 export type LedgerEntryKind =
-  | "registrasi"
-  | "sesi"
-  | "overtime"
-  | "pembayaran"
-  | "void"
-  | "adjustment";
+  "registrasi" | "sesi" | "overtime" | "pembayaran" | "void" | "adjustment";
 
 export interface ClientLedgerEntry {
   date: string;
@@ -410,7 +404,11 @@ export interface AttendanceSummary {
   rows: AttendanceSummaryRow[];
   totals: Omit<
     AttendanceSummaryRow,
-    "therapist_id" | "therapist_name" | "client_id" | "client_name" | "package_id"
+    | "therapist_id"
+    | "therapist_name"
+    | "client_id"
+    | "client_name"
+    | "package_id"
   >;
 }
 
