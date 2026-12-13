@@ -1,4 +1,4 @@
-﻿import type { DataService } from "./dataService";
+import type { DataService } from "./dataService";
 import { isBillableCode, isDeliveredCode } from "../types/domain";
 import type {
   MonthlyRevenue,
@@ -7,6 +7,10 @@ import type {
   SessionWithDetails,
 } from "../types/domain";
 import { toFriendlyError } from "./errors";
+import {
+  createUnsupportedBillingService,
+  type BillingService,
+} from "./billingService";
 
 type BaseService = Omit<
   DataService,
@@ -14,7 +18,9 @@ type BaseService = Omit<
   | "getMonthlyAttendance"
   | "getMonthlyRevenue"
   | "getMonthlyPaymentSummary"
->;
+  | keyof BillingService
+> &
+  Partial<BillingService>;
 
 export function monthRange(year: number, month: number) {
   if (!Number.isInteger(year) || year < 2026 || year > 9998)
@@ -85,6 +91,8 @@ export function computeRevenue(
 
 export function withMonthlyReports(base: BaseService): DataService {
   const service: DataService = {
+    // Phase 3 methods fail clearly unless the base service (Supabase) provides them.
+    ...createUnsupportedBillingService(),
     ...base,
     async listClientSchedule(clientId) {
       return base.listClientSchedules(clientId);

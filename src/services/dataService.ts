@@ -15,6 +15,11 @@ import type {
 import { usernameToEmail } from "../../supabase/functions/admin-users/validation";
 export { toFriendlyError } from "./errors";
 import { billingMonthDate, withMonthlyReports } from "./reports";
+import {
+  createSupabaseBillingService,
+  type BillingService,
+} from "./billingService";
+export * from "./billingService";
 import type {
   CreateAccountInput,
   ServiceTypeInput,
@@ -42,7 +47,7 @@ export interface SubmitSessionResult {
   wasDuplicate: boolean;
 }
 
-export interface DataService {
+export interface DataService extends BillingService {
   readonly mode: "supabase" | "demo";
   signIn(username: string, password: string): Promise<Profile>;
   signOut(): Promise<void>;
@@ -170,6 +175,7 @@ export function createSupabaseDataService(
   }
 
   return withMonthlyReports({
+    ...createSupabaseBillingService(client),
     mode: "supabase",
     async createAccount(input) {
       return invokeAdmin({ action: "create_account", ...input });

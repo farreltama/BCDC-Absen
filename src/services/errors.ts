@@ -1,4 +1,4 @@
-﻿const messages: Record<string, string> = {
+const messages: Record<string, string> = {
   ADMIN_SELF_PROTECTED: "Anda tidak dapat menonaktifkan akun sendiri.",
   LAST_ADMIN: "Minimal satu akun admin harus tetap aktif.",
   FUTURE_SERVICE_DATE: "Sesi hanya dapat dicatat setelah diberikan.",
@@ -23,6 +23,38 @@
   THERAPIST_INACTIVE: "Terapis tidak aktif. Hubungi admin.",
   SERVICE_INACTIVE: "Layanan tidak aktif. Hubungi admin.",
   NOT_ASSIGNED: "Klien belum ditugaskan kepada terapis ini.",
+  DAILY_LIMIT:
+    "Total sesi klien pada tanggal itu tidak boleh melebihi 2 jam. Periksa durasi atau tanggalnya.",
+  MIXED_SERVICE:
+    "Pada satu tanggal, satu klien hanya boleh menjalani satu jenis layanan.",
+  QUOTA_EXHAUSTED:
+    "Kuota paket sudah habis. Hubungi admin untuk menambah paket atau sesi.",
+  NO_ACTIVE_PACKAGE:
+    "Klien belum memiliki paket aktif dengan sisa kuota. Hubungi admin.",
+  PACKAGE_INACTIVE: "Paket sudah tidak aktif.",
+  PACKAGE_NOT_FOUND: "Paket tidak ditemukan atau tidak dapat diakses.",
+  PACKAGE_STOPPED: "Paket sudah dihentikan.",
+  SCHEDULE_OVER_QUOTA:
+    "Jumlah jadwal awal melebihi kuota paket. Kurangi jadwal atau tambah kuota.",
+  ALLOCATION_MISMATCH:
+    "Jumlah pembagian ke paket harus sama dengan nominal pembayaran.",
+  INVALID_ALLOCATION:
+    "Setiap pembagian pembayaran harus berupa Rupiah bulat lebih dari nol.",
+  MONTH_CLOSED:
+    "Bulan ini sudah ditutup. Perubahan hanya dapat dibuat lewat penyesuaian.",
+  MONTH_ALREADY_CLOSED: "Bulan ini sudah ditutup.",
+  REPLACES_REQUIRED:
+    "Sesi Ganti harus ditautkan ke sesi Izin atau Hutang yang diganti.",
+  INVALID_REPLACEMENT:
+    "Sesi yang diganti tidak valid atau sudah memiliki pengganti.",
+  SESSION_NOT_PENDING:
+    "Sesi sudah diverifikasi sehingga tidak dapat diubah atau dihapus.",
+  INVALID_OVERTIME: "Menit kelebihan hanya berlaku untuk konseling psikolog.",
+  SERVICE_IN_USE:
+    "Layanan sudah dipakai paket dan tidak dapat dihapus. Nonaktifkan saja.",
+  DUPLICATE_CLIENT:
+    "Klien dengan nama dan nomor telepon yang sama sudah terdaftar.",
+  DEMO_UNSUPPORTED: "Fitur ini tidak tersedia di mode demo.",
 };
 
 type ErrorDetail = { code?: string; message?: string; details?: string };
@@ -68,7 +100,8 @@ export function toFriendlyError(error: unknown): string {
     if (/username|email|profiles/i.test(source))
       return "Username sudah digunakan. Pilih username lain.";
     if (/code/i.test(source)) return "Kode layanan sudah digunakan.";
-    if (/clients/i.test(source)) return "Nama klien sudah digunakan.";
+    if (/clients/i.test(source))
+      return "Klien dengan nama dan nomor telepon yang sama sudah terdaftar.";
     if (/service_types/i.test(source)) return "Nama layanan sudah digunakan.";
     return "Data yang sama sudah tersimpan.";
   }
@@ -94,7 +127,7 @@ export function toFriendlyError(error: unknown): string {
     return "Data terkait tidak tersedia. Muat ulang lalu coba lagi.";
   // Only controlled Indonesian validation messages may reach the interface.
   if (
-    /^(Anda tidak |Minimal satu |Akses dari |Layanan akun |Pembuatan akun |Status akun |Data tidak |Proses gagal |Koneksi bermasalah|Sesi login |Sesi telah |Sesi sudah |Sesi hanya |Sesi tidak |Pembayaran |Jumlah pembayaran |Kode layanan |Kode kehadiran |Harga harus |Metode pembayaran |Terapis harus |Layanan harus |Data belum |Data terkait |Data yang sama |Username |Kata sandi |Nama |Jabatan |Bidang |Peran |ID akun |Status aktif |Permintaan |Tindakan |Isi |Bulan |Tahun |Durasi |Klien |Jenis layanan |Profil |Anda belum |Sesi tidak aktif)/.test(
+    /^(Anda tidak |Minimal satu |Akses dari |Layanan akun |Pembuatan akun |Status akun |Data tidak |Proses gagal |Koneksi bermasalah|Sesi login |Sesi telah |Sesi sudah |Sesi hanya |Sesi tidak |Pembayaran |Jumlah pembayaran |Kode layanan |Kode kehadiran |Harga harus |Metode pembayaran |Terapis harus |Layanan harus |Data belum |Data terkait |Data yang sama |Username |Kata sandi |Nama |Jabatan |Bidang |Peran |ID akun |Status aktif |Permintaan |Tindakan |Isi |Bulan |Tahun |Durasi |Klien |Jenis layanan |Profil |Anda belum |Fitur ini |Total sesi |Pada satu tanggal |Kuota paket |Klien belum |Klien dengan |Jumlah jadwal |Jumlah pembagian |Setiap pembagian |Bulan ini |Paket |Sesi Ganti |Menit kelebihan Sesi tidak aktif)/.test(
       message,
     )
   )
