@@ -8,7 +8,6 @@ import {
   Database,
   LogOut,
   PlusCircle,
-  Receipt,
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
@@ -16,7 +15,8 @@ import { LoadingState } from './components/StateFeedback';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { dataService } from './services/dataService';
 import { configurationError } from './lib/supabase';
-import type { UserRole } from './types/domain';
+import { Tabs } from './components/Tabs';
+import { NAV, formatRoute, parseHash, type Route } from './utils/nav';
 
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const AdminRecapPage = lazy(() => import('./pages/AdminRecapPage').then((m) => ({ default: m.AdminRecapPage })));
@@ -26,6 +26,9 @@ const AdminVerificationPage = lazy(() =>
 );
 const AdminMasterDataPage = lazy(() =>
   import('./pages/AdminMasterDataPage').then((m) => ({ default: m.AdminMasterDataPage })),
+);
+const ClientsPackagesPage = lazy(() =>
+  import('./pages/ClientsPackagesPage').then((m) => ({ default: m.ClientsPackagesPage })),
 );
 const RevenuePage = lazy(() => import('./pages/FinancePages').then((m) => ({ default: m.RevenuePage })));
 const PaymentsPage = lazy(() => import('./pages/FinancePages').then((m) => ({ default: m.PaymentsPage })));
@@ -39,41 +42,9 @@ const NotificationsPage = lazy(() =>
   import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
 );
 
-type AdminRoute = 'rekap' | 'absensi' | 'verifikasi' | 'pendapatan' | 'spp' | 'database';
-type TherapistRoute = 'input' | 'sesi' | 'notifikasi';
-type FinanceRoute = 'pendapatan' | 'spp' | 'rekap';
-
-const ROLE_ROUTES: Record<UserRole, readonly string[]> = {
-  admin: ['rekap', 'absensi', 'verifikasi', 'pendapatan', 'spp', 'database'],
-  terapis: ['input', 'sesi', 'notifikasi'],
-  finance: ['pendapatan', 'spp', 'rekap'],
-};
-
-const DEFAULT_ROUTE: Record<UserRole, string> = {
-  admin: 'rekap',
-  terapis: 'input',
-  finance: 'pendapatan',
-};
-
-function readHashRoute(role: UserRole): string {
-  const hash = window.location.hash.replace(/^#\/?/, '');
-  const [hashRole, page] = hash.split('/');
-  if (hashRole === role && page && ROLE_ROUTES[role].includes(page)) {
-    return page;
-  }
-  return DEFAULT_ROUTE[role];
-}
-
-function writeHashRoute(role: UserRole, page: string) {
-  const target = `#/${role}/${page}`;
-  if (window.location.hash !== target) {
-    window.location.hash = target;
-  }
-}
-
 function AuthenticatedShell() {
   const { profile, loading, signOut } = useAuth();
-  const [route, setRoute] = useState<string>('rekap');
+  const [route, setRoute] = useState<Route>({ page: '' });
   const [unreadCount, setUnreadCount] = useState(0);
   const [verificationMonthFilter, setVerificationMonthFilter] = useState<{
     year?: number;
@@ -85,9 +56,10 @@ function AuthenticatedShell() {
   useEffect(() => {
     if (!role) return;
     const sync = () => {
-      const next = readHashRoute(role);
+      const next = parseHash(role, window.location.hash);
       setRoute(next);
-      writeHashRoute(role, next);
+      const target = formatRoute(role, next);
+      if (window.location.hash !== target) window.location.replace(target);
     };
     sync();
     window.addEventListener('hashchange', sync);
@@ -116,10 +88,13 @@ function AuthenticatedShell() {
     };
   }, [role, refreshUnread]);
 
-  function navigate(nextPage: string) {
+  function navigate(page: string, tab?: string) {
     if (!role) return;
-    setRoute(nextPage);
-    writeHashRoute(role, nextPage);
+    const def = NAV[role].find((p) => p.id === page);
+    const next: Route = { page, tab: tab ?? def?.tabs?.[0]?.id };
+    setRoute(next);
+    const target = formatRoute(role, next);
+    if (window.location.hash !== target) window.location.hash = target;
   }
 
   if (configurationError) {
@@ -151,30 +126,37 @@ function AuthenticatedShell() {
 
   function handleOpenVerificationQueue(year: number, month: number) {
     setVerificationMonthFilter({ year, month });
-    navigate('verifikasi');
+    navigate('absensi', 'verifikasi');
   }
 
-  const navItems: { id: string; label: string; icon: typeof BarChart3; badge?: number }[] =
-    profile.role === 'admin'
-      ? [
-          { id: 'rekap', label: 'Rekap', icon: BarChart3 },
-          { id: 'absensi', label: 'Absensi Bulanan', icon: CalendarDays },
-          { id: 'verifikasi', label: 'Verifikasi', icon: CheckSquare },
-          { id: 'pendapatan', label: 'Pendapatan Jasa', icon: Receipt },
-          { id: 'spp', label: 'SPP / Uang Masuk', icon: Wallet },
-          { id: 'database', label: 'Database', icon: Database },
-        ]
-      : profile.role === 'finance'
-        ? [
-            { id: 'pendapatan', label: 'Pendapatan Jasa', icon: Receipt },
-            { id: 'spp', label: 'SPP / Uang Masuk', icon: Wallet },
-            { id: 'rekap', label: 'Rekap', icon: BarChart3 },
-          ]
-        : [
-            { id: 'input', label: 'Input Sesi', icon: PlusCircle },
-            { id: 'sesi', label: 'Sesi Saya', icon: ClipboardList },
-            { id: 'notifikasi', label: 'Notifikasi', icon: Bell, badge: unreadCount },
-          ];
+  const ICONS: Record<string, typeof BarChart3> = {
+    dashboard: BarChart3,
+    klien: ClipboardList,
+    absensi: CalendarDays,
+    keuangan: Wallet,
+    pengaturan: Database,
+    input: PlusCircle,
+    sesi: ClipboardList,
+    notifikasi: Bell,
+  };
+  const navItems = NAV[profile.role].map((p) => ({
+    id: p.id,
+    label: p.label,
+    icon: ICONS[p.id] ?? CheckSquare,
+    badge: p.id === 'notifikasi' ? unreadCount : undefined,
+  }));
+  const currentPage = NAV[profile.role].find((p) => p.id === route.page) ?? NAV[profile.role][0];
+  const tabBar = currentPage.tabs ? (
+    <Tabs
+      label={`Bagian ${currentPage.label}`}
+      tabs={currentPage.tabs}
+      active={route.tab ?? currentPage.tabs[0].id}
+      onChange={(tab) => {
+        if (tab === 'verifikasi') setVerificationMonthFilter({});
+        navigate(currentPage.id, tab);
+      }}
+    />
+  ) : null;
 
   return (
     <div className="app-shell min-h-screen">
@@ -205,14 +187,13 @@ function AuthenticatedShell() {
           <nav aria-label="Navigasi utama" className="app-nav flex w-full items-center gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:pb-0">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const active = route === item.id;
+              const active = route.page === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => {
-                    if (item.id === 'verifikasi') setVerificationMonthFilter({});
                     navigate(item.id);
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ${
@@ -249,41 +230,35 @@ function AuthenticatedShell() {
 
       <main className="page-wrap mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
         <Suspense fallback={<LoadingState message="Memuat halaman..." />}>
-          {profile.role === 'admin' && (
+          {tabBar}
+          {profile.role !== 'terapis' && (
             <>
-              {(route as AdminRoute) === 'rekap' && (
-                <AdminRecapPage onOpenVerificationQueue={handleOpenVerificationQueue} />
+              {route.page === 'dashboard' && (
+                <AdminRecapPage
+                  onOpenVerificationQueue={profile.role === 'admin' ? handleOpenVerificationQueue : undefined}
+                />
               )}
-              {(route as AdminRoute) === 'absensi' && <AttendancePage />}
-              {(route as AdminRoute) === 'verifikasi' && (
+              {route.page === 'klien' && <ClientsPackagesPage canEdit={profile.role === 'admin'} />}
+              {route.page === 'absensi' && route.tab !== 'verifikasi' && (
+                <AttendancePage readOnly={profile.role !== 'admin'} />
+              )}
+              {profile.role === 'admin' && route.page === 'absensi' && route.tab === 'verifikasi' && (
                 <AdminVerificationPage
                   initialYear={verificationMonthFilter.year}
                   initialMonth={verificationMonthFilter.month}
                 />
               )}
-              {(route as AdminRoute) === 'pendapatan' && <RevenuePage />}
-              {(route as AdminRoute) === 'spp' && <PaymentsPage />}
-              {(route as AdminRoute) === 'database' && <AdminMasterDataPage />}
-            </>
-          )}
-
-          {profile.role === 'finance' && (
-            <>
-              {(route as FinanceRoute) === 'pendapatan' && <RevenuePage />}
-              {(route as FinanceRoute) === 'spp' && <PaymentsPage />}
-              {(route as FinanceRoute) === 'rekap' && <AdminRecapPage />}
+              {route.page === 'keuangan' && route.tab !== 'spp' && <RevenuePage />}
+              {route.page === 'keuangan' && route.tab === 'spp' && <PaymentsPage />}
+              {profile.role === 'admin' && route.page === 'pengaturan' && <AdminMasterDataPage />}
             </>
           )}
 
           {profile.role === 'terapis' && (
             <>
-              {(route as TherapistRoute) === 'input' && (
-                <TherapistInputPage onGoToMySessions={() => navigate('sesi')} />
-              )}
-              {(route as TherapistRoute) === 'sesi' && <TherapistSessionsPage />}
-              {(route as TherapistRoute) === 'notifikasi' && (
-                <NotificationsPage onReadChange={() => void refreshUnread()} />
-              )}
+              {route.page === 'input' && <TherapistInputPage onGoToMySessions={() => navigate('sesi')} />}
+              {route.page === 'sesi' && <TherapistSessionsPage />}
+              {route.page === 'notifikasi' && <NotificationsPage onReadChange={() => void refreshUnread()} />}
             </>
           )}
         </Suspense>

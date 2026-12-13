@@ -7,7 +7,7 @@ import { Modal } from '../components/Modal';
 import { SessionActions } from '../components/SessionActions';
 import type { AttendanceCode, Profile, ServiceType } from '../types/domain';
 
-export function AttendancePage() {
+export function AttendancePage({ readOnly = false }: { readOnly?: boolean }) {
   const { year, month, picker } = usePeriod();
   const { data, feedback, reload } = useResource(
     useCallback(
@@ -217,7 +217,7 @@ export function AttendancePage() {
                 {s.therapist_name} · {s.duration_minutes} menit ·{' '}
                 {s.status === 'verified' ? 'Terverifikasi' : 'Menunggu verifikasi'}
               </p>
-              {s.status === 'pending' && (
+              {!readOnly && s.status === 'pending' && (
                 <SessionActions
                   session={s}
                   clients={data[0].clients}
@@ -230,7 +230,7 @@ export function AttendancePage() {
             </article>
           ))}
           {message && <p role="alert">{message}</p>}
-          {record ? (
+          {readOnly ? null : record ? (
             <RecordForm
               client={selected.client}
               date={selected.date}
