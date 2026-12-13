@@ -1,99 +1,117 @@
-# Laporan & Checklist QA Fase 2 — BCDC-Absen
+# Laporan QA Fase 3
 
-Dokumen ini menjadi acuan verifikasi Fase 2 pada Vercel Preview dan proyek Supabase hosted sebelum merge ke `main` dan deploy Production.
-Acuan skenario: `docs/PHASE2_ACCEPTANCE.md`, `docs/DEMO_DESEMBER_2026.md`, dan `docs/PHASE2_SPEC.md`.
+Acuan: `docs/PHASE3_SPEC.md` (`fase3/spec`, disetujui 14 Des 2026). Aturan R1–R16 dan asumsi A1–A14 ada di spesifikasi. Dokumen ini hanya mencatat cara uji dan hasilnya. Hasil dicatat `[x]` dengan bukti (ID sesi, tangkapan layar, atau respons API). Kolom bukti tidak boleh kosong saat status lulus.
 
-## 1. Status Kesiapan Lingkungan (Tahap A)
+Kolom "390" berarti lebar 390 px (ponsel). Setiap item diuji di kedua lebar, kecuali ditulis lain.
+
+## 1. Status lingkungan
 
 | Item | Status | Catatan |
 |---|---|---|
-| CI GitHub Actions (`.github/workflows/ci.yml`) | Siap | Node 22, `npm ci`, `npm run typecheck`, `npm test`, `npm run build` pada `push` dan `pull_request` |
-| Validasi env build Vercel (`vercel.json`, `scripts/check-env.mjs`) | Siap | Gagal jika `VITE_SUPABASE_URL` atau `VITE_SUPABASE_PUBLISHABLE_KEY` kosong/tidak valid; build lokal & CI tetap lulus |
-| Proyek Supabase hosted | Menunggu input user | Perlu project ref / URL proyek dan `SUPABASE_ACCESS_TOKEN` via `request_secret` |
-| Vercel CLI & Env Preview | Menunggu input user | CLI v68.7.0 terpasang; perlu token Vercel via `request_secret` untuk set env **Preview** |
-| Merge branch Fase 2 (`product` → `database` → `backend` → `frontend`) | Selesai | Branch `integrasi-fase2`, commit `7fdc2b7`; 61/61 test dan build lokal lulus |
+| Repo GitHub `farreltama/BCDC-Absen` | Privat | Sejak 14 Des 2026 |
+| Cabang `integrasi-fase3` | Dibuat dari `integrasi-fase2` (`0b40f0f`) | Belum ada merge Fase 3 |
+| `integrasi-fase2` dan `demo-fase2` | Dibekukan (A1) | Jangan diubah |
+| Proyek Supabase hosted | Ada: `agnpumpzrxvcgbabafrq` | Migrasi 0001–0003 belum terverifikasi di sana |
+| Pengaturan Auth hosted | `disable_signup=false` (dicek 8 Des) | Harus dimatikan sebelum QA. Lihat bagian 4 |
+| Vercel CLI | Logout di mesin ini | Login dengan token lewat `request_secret`, hanya saat Tahap B |
+| Env Vercel Preview | Hanya `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` untuk `integrasi-fase2` | Untuk `integrasi-fase3` belum diisi |
+| Env Vercel Production | Belum diisi | Menunggu perintah eksplisit user |
+| Node (CI dan Vercel) | CI Node 22. Versi Vercel belum diverifikasi | Verifikasi saat CLI login |
+| Validasi env sebelum build | `scripts/check-env.mjs` di `vercel.json` | Preview dan Production gagal bila env kosong atau salah format |
+| Fixture penagihan | `tests/fixtures/billing-golden.json` belum ada di cabang mana pun | `npm run check:fixture` melewatinya sampai di-merge |
 
----
+## 2. Pemeriksaan otomatis
 
-## 2. Checklist QA Per Role (Desktop & Mobile 390px)
+| Pemeriksaan | Perintah | Kapan |
+|---|---|---|
+| Typecheck | `npm run typecheck` | Setiap push dan PR (CI) |
+| Fixture penagihan | `npm run check:fixture` | CI. Ganti ke `check:fixture:required` setelah merge Database dan Back-end |
+| Tes unit dan database | `npm test` | CI |
+| Build | `npm run build` | CI dan sebelum melapor |
+| Kerahasiaan terapis, anon, profil nonaktif | `npm run qa:confidentiality` | Manual, terhadap Supabase hosted uji |
 
-Gunakan status `[ ]` / `[x]` dan catat bukti (ID sesi, screenshot, atau respons API) saat eksekusi di **Vercel Preview**.
+Skrip kerahasiaan memerlukan variabel `QA_*`. Isinya diberikan lewat form privat, tidak lewat chat. Skrip ini hanya GET. RPC dicatat untuk ditinjau manual karena argumennya tidak diketahui dan sebagian bisa mengubah data.
 
-### A. Autentikasi & Akses Umum
+## 3. Checklist per peran
 
-| No. | Pengujian | Desktop | Mobile (390px) | Catatan / Bukti |
+### 3.1 Admin
+
+| # | Skenario | Aturan | Desktop | 390 | Bukti |
+|---|---|---|---|---|---|
+| A-1 | Membuat klien dan mengisi jadwal awal | R2, R4 | [ ] | [ ] | |
+| A-2 | Membuat paket: layanan, jumlah sesi, tarif terkunci | R3 | [ ] | [ ] | |
+| A-3 | Mengubah tarif layanan. Paket lama tetap pada tarif lamanya | R1, R3 | [ ] | [ ] | |
+| A-4 | Tarif Evaluasi Rp275.000 per sesi | R14 | [ ] | [ ] | |
+| A-5 | Mencatat pembayaran (DP, cicilan, pelunasan), satu transfer dibagi ke beberapa paket | R9 | [ ] | [ ] | |
+| A-6 | Status pembayaran dihitung otomatis: Belum Bayar, Cicilan, Lunas | R9 | [ ] | [ ] | |
+| A-7 | Overtime muncul untuk konseling psikolog saja, dan tagihannya bisa dilepas centang | R8, A6 | [ ] | [ ] | |
+| A-8 | Koreksi sesi lalu verifikasi. Versi `updated_at` yang kedaluwarsa ditolak | R13 | [ ] | [ ] | |
+| A-9 | Closing bulan: laporan terkunci, koreksi ditolak | R13 | [ ] | [ ] | |
+| A-10 | Akrual lintas bulan: Kas Masuk, Pendapatan Diakui, Piutang, Diterima di Muka | R10 | [ ] | [ ] | |
+| A-11 | Dashboard dan Keuangan menampilkan angka yang sama dengan rincian | R15, R16 | [ ] | [ ] | |
+| A-12 | Data Fase 2 tanpa paket muncul di "Perlu dihubungkan ke paket" | A14 | [ ] | [ ] | |
+| A-13 | Tingkat kehadiran memakai rumus A10 | A10, R15 | [ ] | [ ] | |
+| A-14 | Membuat akun dan reset sandi lewat Edge Function `admin-users` | Fase 2, D6 | [ ] | [ ] | |
+
+### 3.2 Finance
+
+| # | Skenario | Aturan | Desktop | 390 | Bukti |
+|---|---|---|---|---|---|
+| F-1 | Membuka Keuangan dan melihat semua angka akrual | R10 | [ ] | [ ] | |
+| F-2 | Mencatat pembayaran sesuai hak akses finance | R9, R12 | [ ] | [ ] | |
+| F-3 | Tidak bisa mengubah verifikasi sesi atau tarif | R12, R13 | [ ] | [ ] | |
+| F-4 | Tidak bisa membuka closing bulan yang sudah terkunci | R13 | [ ] | [ ] | |
+
+### 3.3 Terapis A dan B
+
+| # | Skenario | Aturan | Desktop | 390 | Bukti |
+|---|---|---|---|---|---|
+| T-1 | Mencatat sesi hadir dan ganti. Status langsung menunggu verifikasi | R5 | [ ] | [ ] | |
+| T-2 | Mencatat izin, hangus, dan hutang. Terapis tidak bisa mengirimnya sendiri | R5, Fase 2 C5 | [ ] | [ ] | |
+| T-3 | Batas harian: 2 jam, satu jenis layanan, per klien per hari | R6 | [ ] | [ ] | |
+| T-4 | Tiga durasi sesuai R7 | R7 | [ ] | [ ] | |
+| T-5 | Hanya menginput menit kelebihan. Rupiah tidak tampil | R11, R12, Aturan 13 | [ ] | [ ] | |
+| T-6 | Jam kerja dan Selisih Terapis hanya tampil untuk dirinya sendiri | R11 | [ ] | [ ] | |
+| T-7 | Tidak melihat data terapis lain (isolasi A/B) | R12 | [ ] | [ ] | |
+| T-8 | Tidak melihat nominal pada tabel, view, RPC, atau notifikasi | R12 | [ ] | [ ] | |
+
+### 3.4 Akses negatif dan kerahasiaan
+
+| # | Skenario | Cara uji | Hasil | Bukti |
 |---|---|---|---|---|
-| A1 | Login dengan **username + kata sandi** (tanpa input email asli) untuk `admin`, `terapis`, `finance` | [ ] | [ ] | |
-| A2 | Signup publik dinonaktifkan (tidak ada alur daftar mandiri; gagal via API anon) | [ ] | [ ] | |
-| A3 | Profil nonaktif (`is_active = false`) tidak dapat mengakses data / RPC | [ ] | [ ] | |
-| A4 | Pengunjung anonim tidak dapat membaca atau menulis tabel mana pun | [ ] | [ ] | |
-| A5 | Navigasi lintas tahun (Desember 2026 ↔ Januari 2027) tanpa batas ±1 tahun | [ ] | [ ] | |
+| N-1 | Anon tidak membaca tabel apa pun | `qa:confidentiality`, bagian anon | [ ] | |
+| N-2 | Profil nonaktif tidak membaca data | `qa:confidentiality` dengan `QA_INACTIVE_*` | [ ] | |
+| N-3 | Terapis tidak menemukan nominal di seluruh tabel dan view | `qa:confidentiality`, bagian terapis | [ ] | |
+| N-4 | RPC terapis tidak mengembalikan nominal | Tinjau manual daftar RPC dari skrip | [ ] | |
+| N-5 | Notifikasi terapis tidak memuat nominal | Login terapis, buka halaman notifikasi | [ ] | |
+| N-6 | Signup publik ditolak | Permintaan `POST /auth/v1/signup` tanpa token | [ ] | |
 
-### B. Role `admin`
+## 4. Prosedur migrasi ke Supabase hosted
 
-| No. | Pengujian | Desktop | Mobile (390px) | Catatan / Bukti |
-|---|---|---|---|---|
-| B1 | Menu **Database**: tambah/ubah klien, status aktif, dan **jadwal awal** (`client_schedules`) | [ ] | [ ] | |
-| B2 | Menu **Database**: tambah/ubah jenis layanan (`code`, nama, `price_per_session` Rupiah bulat, aktif) | [ ] | [ ] | |
-| B3 | Menu **Database**: buat akun **Terapis & Psikolog** (nama, jabatan, bidang, username, sandi awal) via Edge Function `admin-users` | [ ] | [ ] | |
-| B4 | Menu **Database**: buat akun **Finance / Admin** dan reset kata sandi akun dari aplikasi | [ ] | [ ] | |
-| B5 | Menu **Database**: atur **penugasan** klien ke terapis | [ ] | [ ] | |
-| B6 | **Absensi Bulanan** (grid Excel): tampil 1 baris Jadwal Awal + 2 baris hasil hari H, Minggu dilewati, Sabtu dikelompokkan terpisah | [ ] | [ ] | |
-| B7 | Sel dengan > 2 sesi hari yang sama menampilkan penanda `+n` dan daftar lengkap saat diklik | [ ] | [ ] | |
-| B8 | Catat hasil hari H langsung dari sel untuk kelima kode (`hadir`, `ganti`, `hutang`, `izin`, `hangus`); langsung berstatus `verified` | [ ] | [ ] | |
-| B9 | **Antrean Verifikasi**: koreksi sesi terapis (ubah durasi / layanan / `attendance_code` / `admin_note`) dan verifikasi; pastikan snapshot `unit_price` diperbarui saat layanan diganti sebelum verifikasi dan dibekukan setelah verifikasi | [ ] | [ ] | |
-| B10 | **Pendapatan Jasa**: lihat total per bulan, rincian per layanan, per klien, per terapis, dan telusuri hingga sesi penyusun | [ ] | [ ] | |
-| B11 | **SPP / Uang Masuk**: lihat, input pembayaran baru, dan **void** pembayaran dengan alasan (tidak ada hard delete) | [ ] | [ ] | |
+Aturan dasar: migrasi maju saja. 0003 tidak diedit. Migrasi baru ditulis sebagai `0004` dan seterusnya.
 
-### C. Role `terapis`
+**Langkah 0: pastikan versi 0003 yang benar.** Cabang yang diterapkan harus sudah berisi perbaikan backfill (commit `65ddcdd` atau yang lebih baru di `fase2/database`). Jika `integrasi-fase2` belum berisi commit itu, berhenti dan merge dulu.
 
-| No. | Pengujian | Desktop | Mobile (390px) | Catatan / Bukti |
-|---|---|---|---|---|
-| C1 | Login langsung menggunakan username + sandi awal yang dibuat admin | [ ] | [ ] | |
-| C2 | Melihat jadwal awal dan klien yang ditugaskan kepadanya | [ ] | [ ] | |
-| C3 | Mengirim sesi dengan kode `hadir` atau `ganti`; otomatis berstatus **Menunggu verifikasi** | [ ] | [ ] | |
-| C4 | Pengiriman ulang sesi dengan ID yang sama bersifat idempoten (tidak membuat duplikat) | [ ] | [ ] | |
-| C5 | Penolakan akses: gagal mengirim kode `izin`, `hangus`, atau `hutang` | [ ] | [ ] | |
-| C6 | Isolasi data: tidak bisa membaca/mengubah sesi terapis lain, notifikasi terapis lain, maupun data SPP/pembayaran | [ ] | [ ] | |
-| C7 | **Notifikasi**: menerima notifikasi koreksi (sebelum → sesudah) dan verifikasi; badge belum dibaca tampil di header | [ ] | [ ] | |
-| C8 | Tandai notifikasi dibaca (`mark_notifications_read`); badge berkurang dan tetap `0` setelah login ulang | [ ] | [ ] | |
+**Langkah 1: cek status hosted.** Jalankan `supabase/tests/phase3_preflight.sql` (read-only, dari cabang Database). Catat versi migrasi yang sudah ada.
 
-### D. Role `finance`
+**Langkah 2: jika 0003 versi lama sudah pernah diterapkan**, jangan jalankan ulang seluruh 0003. Ambil backup dulu, lalu ikuti bagian khusus di `supabase/README.md`. Timestamp asli memerlukan backup.
 
-| No. | Pengujian | Desktop | Mobile (390px) | Catatan / Bukti |
-|---|---|---|---|---|
-| D1 | Membaca referensi klien, jadwal, jenis layanan + harga, dan sesi **terverifikasi** | [ ] | [ ] | |
-| D2 | Tidak melihat sesi berstatus `pending` / menunggu verifikasi | [ ] | [ ] | |
-| D3 | **Pendapatan Jasa**: membaca nilai jasa per bulan, rincian layanan/klien/terapis, dan menelusuri ke sesi penyusun | [ ] | [ ] | |
-| D4 | **SPP / Uang Masuk**: input pembayaran (klien, bulan tagihan `YYYY-MM`, tanggal diterima, jumlah > 0, metode, catatan) | [ ] | [ ] | |
-| D5 | **SPP / Uang Masuk**: void pembayaran dengan alasan; baris tetap tampil bersama pelaku, waktu, dan alasan void; ringkasan Nilai Jasa / Uang Masuk / Selisih terupdate | [ ] | [ ] | |
-| D6 | Penolakan akses: gagal verifikasi sesi, koreksi sesi, ubah harga layanan, ubah jadwal, atau buat/reset akun | [ ] | [ ] | |
+**Langkah 3: backup.** Ambil snapshot database sebelum migrasi apa pun:
 
----
+```
+supabase db dump --linked -f <folder-backup-di-D>/pre-0004.sql
+```
 
-## 3. Checklist Skenario Penerimaan (1–9) & Demo Desember 2026
+Folder backup harus di Disk D. Password database diminta lewat form privat.
 
-| Skenario | Deskripsi Singkat | Status | Bukti / Catatan |
-|---|---|---|---|
-| Skenario 1 | Admin buat `demo.terapis-a` + penugasan Klien Uji A; terapis kirim `hadir` TW 1 Des 30 menit | [ ] | |
-| Skenario 2 | 2 sesi tambahan (30 & 45 menit) + kirim ulang ID sama → tepat 3 ID, badge `+1`, antrean 105 menit | [ ] | |
-| Skenario 3 | Koreksi 45 → 50 menit, cek notif koreksi, verifikasi, cek notif verifikasi, tandai dibaca (badge 2 → 1 → 0) | [ ] | |
-| Skenario 4 | Snapshot `unit_price`: Nov Rp120.000 tetap saat harga Des naik Rp150.000; ganti layanan TW → SI Rp170.000 sebelum verifikasi | [ ] | |
-| Skenario 5 | 5 kode dalam 1 bulan @ Rp120.000 + 1 menunggu → Nilai Jasa Rp480.000; rekap terlaksana 3 sesi, 90 menit | [ ] | |
-| Skenario 6 | SPP: Rp300.000 (28 Des) + Rp100.000 (2 Jan, tagihan Des) lalu void Rp100.000 → Kas Rp300.000, Selisih Rp180.000 | [ ] | |
-| Skenario 7 | Finance baca laporan & input kas; ditolak saat baca sesi menunggu, verifikasi, koreksi, atau ubah harga | [ ] | |
-| Skenario 8 | Terapis A ditolak kirim `izin`/`hangus`/`hutang`, ditolak baca/tandai notif Terapis B & data SPP | [ ] | |
-| Skenario 9 | Jadwal awal TW Selasa 8–22 Des tampil di 8, 15, 22 Des; kosong di 1, 29 Des & Jan; Sabtu di kelompok Sabtu | [ ] | |
-| Demo Des 2026 | Seed fiktif A/B/C (15 catatan awal: Rp1.800.000 jasa, Rp1.500.000 kas) & urutan presentasi 0–10 menit berjalan lancar | [ ] | |
+**Langkah 4: terapkan migrasi berurutan.** `supabase db push --linked`, hanya migrasi yang belum tercatat. Jangan pakai `--include-all` tanpa meninjau daftarnya.
 
----
+**Langkah 5: jalankan `permissions.sql`.** Skrip sudah menghitung ID fixture dan bulan secara eksplisit, sehingga aman dijalankan lebih dari sekali.
 
-## 4. Checklist Pra-Rilis Hosted & Production
+**Langkah 6: verifikasi pascamigrasi.** Jalankan `phase3_preflight.sql` lagi dan bandingkan jumlah baris tabel utama dengan snapshot. Lalu jalankan `npm run qa:confidentiality`.
 
-- [ ] Migrasi `0001`, `0002`, dan `0003+` diterapkan ke Supabase hosted tanpa error
-- [ ] Auth Email/Password aktif, signup publik mati, konfirmasi email dimatikan
-- [ ] Edge Function `admin-users` ter-deploy beserta secret yang dibutuhkan
-- [ ] `supabase/tests/permissions.sql` lulus di Supabase hosted
-- [ ] Env `VITE_SUPABASE_URL` & `VITE_SUPABASE_PUBLISHABLE_KEY` terisi di Vercel **Preview**
-- [ ] QA browser di Vercel Preview (Desktop & 390px) lulus 100%
-- [ ] Perintah eksplisit user diterima sebelum mengisi env **Production**, merge ke `main`, dan deploy Production
+**Pembatalan (rollback).** Karena migrasi maju saja, pembatalan dilakukan dengan memulihkan backup ke proyek baru atau dengan migrasi korektif. Migrasi yang sudah diterapkan tidak diubah atau dihapus dari riwayat.
+
+## 5. Hasil
+
+Belum ada uji yang dijalankan terhadap Preview atau Supabase hosted untuk Fase 3. Hasil `npm test`, `npm run build`, dan `npm run check:fixture` dicatat di laporan serah terima chat Run.

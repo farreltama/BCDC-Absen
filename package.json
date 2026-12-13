@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:fixture": "node scripts/check-billing-fixture.mjs",
+    "check:fixture:required": "node scripts/check-billing-fixture.mjs --require",
+    "qa:confidentiality": "node scripts/confidentiality-check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",
