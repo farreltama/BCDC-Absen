@@ -17,6 +17,8 @@ export interface Profile {
 export interface Client {
   id: string;
   name: string;
+  parent_phone?: string | null; // Phase 3: distinguishes clients with the same name.
+  registered_on?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -258,3 +260,5 @@ export interface MonthlyAttendance {
   schedules: ClientSchedule[];
   sessions: SessionWithDetails[]; // All sessions, including more than two per day.
 }
+
+export * from "./phase3";
