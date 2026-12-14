@@ -16,7 +16,128 @@ Jalankan file migrasi secara berurutan pada SQL Editor Supabase atau melalui Sup
    - Trigger penjaga admin aktif terakhir & perlindungan diri admin (`trg_guard_admin`).
    - Pembaruan RPC `admin_correct_session`, `admin_verify_session` dan penambahan `admin_record_session`, `mark_notifications_read`, `record_payment`, serta `void_payment`.
 
-> **Catatan:** Jangan mengedit `0001` atau `0002`. Perubahan skema berikutnya harus ditulis sebagai migrasi bernomor `0004_...sql`.
+4. `supabase/migrations/0004_phase3_packages.sql` — Skema Fase 3 (paket, tagihan, pembayaran terbagi, closing, laporan SQL). Rinciannya ada di bagian **Fase 3** di bawah.
+
+> **Catatan:** 0001–0003 tidak boleh diedit. Migrasi berikutnya ditulis sebagai `0005_...sql` dan seterusnya.
+>
+> **Peringatan demo Desember (A1):** build Fase 2 yang dibekukan hanya berjalan di database **0001–0003**. Jangan terapkan 0004 ke proyek Supabase yang dipakai demo Fase 2. 0004 memindahkan kolom uang keluar dari `sessions` dan `service_types`, serta menutup INSERT langsung ke `sessions`.
+
+## Fase 3 (0004): rancangan dan kontrak
+
+Sumber aturan: `docs/PHASE3_SPEC.md` (R1–R15, A1–A14, rumus bagian 4). Semua nominal dalam **Rupiah bulat (`integer`)**. Semua fungsi `security definer` memakai `set search_path = ''`. EXECUTE dicabut dari PUBLIC/anon, lalu diberikan ke `authenticated` hanya untuk RPC publik. Pesan error selalu berbentuk `KODE: pesan`.
+
+### Prinsip kerahasiaan (R12)
+
+- **Kolom uang hanya ada di tabel uang**: `service_rates`, `clinic_settings`, `package_billing`, `session_billing`, `package_payments`, `package_payment_allocations`, `adjustments`, dan `payments` (Fase 2). RLS keenam tabel itu hanya mengizinkan admin dan finance.
+- `service_types.price_per_session` dan `sessions.unit_price` (Fase 2) **dipindah** ke `service_rates.rate` dan `session_billing.unit_price`, lalu **di-drop**. Akibatnya tidak ada jalur tabel, view, atau `select *` yang bisa membawa nominal ke JWT terapis.
+- View gabungan uang (`service_catalog`, `client_packages`, `admin_sessions`) memakai `security_invoker = true` dan *inner join* ke tabel uang. Bagi JWT terapis, ketiga view itu selalu kosong.
+- Payload notifikasi dibangun dari daftar kunci eksplisit tanpa nominal. Payload Fase 2 yang memuat `unit_price` dibersihkan oleh 0004.
+- Fungsi laporan (`report_*`) memeriksa peran di dalam fungsi dan menolak terapis dengan `FORBIDDEN`.
+
+### Tabel dan kolom
+
+| Tabel | Kolom penting | Baca | Tulis |
+|---|---|---|---|
+| `service_types` (diubah) | `code`, `name`, `category` (`terapi`/`konseling`/`evaluasi`), `billing_unit` (`per_sesi`/`per_jam`/`per_menit`), `standard_duration_minutes` null, `consumes_quota` bool, `billable` bool, `is_active` | admin, finance, terapis (layanan aktif atau yang pernah dipakai) | RPC `admin_save_service_type`. Tidak ada DELETE (nonaktifkan saja) |
+| `service_rates` **uang** | `service_type_id` PK, `rate`, `overtime_rate_per_minute` null, `tolerance_minutes` | admin, finance | lewat RPC `admin_save_service_type` |
+| `clinic_settings` **uang** | `id`=true (satu baris), `registration_fee` (awal 200000), `evaluation_interval_sessions` null, `updated_at`, `updated_by` | admin, finance | admin: `update (registration_fee, evaluation_interval_sessions)` |
+| `clients` (diubah) | + `parent_phone` null, + `registered_on` date. Unique nama dicabut, diganti unique `(lower(trim(name)), digit telepon)` bila telepon terisi (`DUPLICATE_CLIENT`) | seperti Fase 2 + finance | admin: insert/update `name, is_active, parent_phone, registered_on` |
+| `packages` | `id` (UUID klien), `client_id`, `service_type_id`, `quota` > 0, `duration_minutes` null, `start_month` (tgl 1), `status` (`aktif`/`selesai`/`dihentikan`), `stopped_on`, `forfeited_sessions`, audit | admin, finance; terapis: paket klien yang ditugaskan | RPC `admin_create_package`, `admin_stop_package`; admin: `update (status)` hanya `aktif`↔`selesai` |
+| `package_billing` **uang** | `package_id` PK, `billing_unit`, `unit_rate` (tarif terkunci), `overtime_rate_per_minute`, `tolerance_minutes`, `registration_fee`, `base_total` | admin, finance | hanya lewat `admin_create_package` |
+| `package_schedules` | `id`, `package_id`, `scheduled_date`, `therapist_id`, `duration_minutes`, `moved_from_date`, `moved_by`, `moved_at`, audit | admin, finance, terapis (klien yang ditugaskan) | admin: insert, delete, `update (therapist_id, duration_minutes)`; RPC `admin_bulk_schedule`, `admin_move_schedule` |
+| `sessions` (diubah) | + `package_id` (wajib untuk baris baru), `schedule_entry_id`, `replaces_session_id`, `overtime_minutes`, `scheduled_duration_minutes`, snapshot laporan terapis `reported_attendance_code`, `reported_duration_minutes`, `reported_overtime_minutes`, `reported_service_date`, `reported_at` (tidak bisa diubah), hapus lunak `deleted_at`, `deleted_by`. − `unit_price` | admin, finance (A9, termasuk pending); terapis: sesi sendiri | **hanya lewat RPC**. INSERT langsung dicabut |
+| `session_billing` **uang** | `session_id` PK, `unit_price`, `billed_duration_minutes`, `overtime_billed`, `session_value`, `overtime_charge` | admin, finance | dihitung trigger |
+| `package_payments` **uang** | `id`, `client_id`, `received_on`, `amount` > 0, `method`, `note`, `recorded_by`, `voided_at`, `voided_by`, `void_reason`, timestamps | admin, finance | RPC `record_package_payment`, `void_payment` |
+| `package_payment_allocations` **uang** | `payment_id`, `package_id`, `amount` > 0 (PK `payment_id, package_id`) | admin, finance | lewat `record_package_payment` |
+| `month_closings` | `month` PK (tgl 1), `closed_at`, `closed_by`, `note` | semua peran aktif | RPC `admin_close_month` |
+| `adjustments` **uang** | `id`, `effective_month`, `referenced_month`, `target_type` (`session`/`package`/`payment`/`other`), `target_id`, `package_id`, `amount_delta`, `reason`, `created_by`, `created_at` | admin, finance | RPC `admin_create_adjustment` |
+| `notifications` (diubah) | + kind `session_deleted`. Payload tanpa nominal | penerima (terapis) | RPC admin. `mark_notifications_read` |
+| `session_revisions` (diubah) | + kind `therapist_edit`, `therapist_delete`, `link` | admin | trigger/RPC |
+| `client_schedules`, `payments` (Fase 2) | **dipensiunkan**: tetap ada dan terbaca untuk riwayat. `record_payment` (billing_month) tidak bisa dieksekusi lagi. Di-drop di migrasi berikut setelah Front-end pindah | seperti Fase 2 | `client_schedules`: admin (sementara); `payments`: hanya `void_payment` |
+
+**View** (semua `security_invoker = true`):
+
+| View | Isi | Untuk |
+|---|---|---|
+| `therapist_service_types` | `service_types` tanpa uang | semua peran |
+| `service_catalog` | `service_types` ⋈ `service_rates` (`rate`, `overtime_rate_per_minute`, `tolerance_minutes`) | admin, finance (terapis: kosong) |
+| `therapist_packages` | `packages` + `remaining_quota` (kuota − sesi pemakai kuota yang pending/verified − `forfeited_sessions`) | semua peran sesuai RLS |
+| `client_packages` | `therapist_packages` ⋈ `package_billing` + `overtime_total`, `effective_total`, `paid_total`, `remaining_billing`, `payment_status` (`belum_bayar`/`cicilan`/`lunas`) | admin, finance |
+| `therapist_sessions` | kolom sesi tanpa uang (daftar `THERAPIST_SESSION_COLUMNS`) | semua peran sesuai RLS |
+| `admin_sessions` | `therapist_sessions` ⋈ `session_billing` | admin, finance |
+
+### Aturan yang ditegakkan database
+
+- **Kode (R5):** pemakai kuota = `hadir`, `ganti`, `hangus` pada layanan `consumes_quota`. Pendapatan diakui = `session_value` sesi **verified** dan tidak terhapus. `session_value` bernilai 0 untuk `izin`, `hutang`, dan layanan `billable = false`.
+- **Ganti:** wajib `replaces_session_id` ke sesi `izin`/`hutang` pada paket yang sama, paling banyak satu pengganti aktif (A3). Sesi yang punya pengganti tidak bisa diubah kodenya (mencegah hitung ganda).
+- **Batas harian (R6), trigger:** untuk satu klien dan satu tanggal, semua sesi aktif harus satu layanan (`MIXED_SERVICE`), dan total durasi `hadir`+`ganti` ≤ 120 menit (`DAILY_LIMIT`). Pesan tidak menyebut terapis lain. Dicek dengan advisory lock per klien+tanggal.
+- **Kuota (A2):** sesi pemakai kuota ditolak bila paket tidak `aktif` (`PACKAGE_INACTIVE`/`PACKAGE_STOPPED`) atau kuota habis (`QUOTA_EXHAUSTED`). Sesi pending ikut dihitung. Baris paket dikunci `for update`.
+- **Paket:** tagihan dasar `per_sesi` = N × tarif, `per_jam` = N × biayaPerJam(durasi), `per_menit` = N × durasi × tarif. Registrasi diambil dari `clinic_settings` hanya bila klien belum punya paket lain (sekali seumur klien). Baris klien dikunci.
+- **Durasi tertagih (R7):** durasi paket (atau durasi standar layanan, atau durasi aktual). Bila `overtime_billed` dan layanan `konseling`: max(aktual, durasi paket).
+- **Closing (R13):** setelah `month_closings` berisi bulan M, trigger menolak (`MONTH_CLOSED`) perubahan sesi, jadwal, pembayaran, alokasi, void, paket baru, dan penghentian paket yang tanggalnya di M. Koreksi sesi verified hanya di bulan yang sama (A4, `CROSS_MONTH_CORRECTION`). Closing ditolak bila bulan belum berakhir (`MONTH_NOT_ENDED`) atau masih ada sesi pending (`MONTH_HAS_PENDING`).
+- **Akrual (R10)** dihitung per paket di `report_finance_month`. Pendapatan diakui di bulan M = Σ `session_value` sesi verified bertanggal M + registrasi bila `start_month` = M + `forfeited_sessions` × nilai satu sesi bila `stopped_on` di M (A5) + Σ adjustment paket itu dengan `effective_month` = M.
+
+### RPC (tanda tangan final)
+
+Semua RPC mengembalikan baris view/tabel yang disebut, atau `jsonb` untuk laporan dan pembayaran.
+
+| RPC | Parameter | Kembali | Peran | Error |
+|---|---|---|---|---|
+| `admin_save_service_type` | `p_id uuid, p_code text, p_name text, p_category text, p_billing_unit text, p_rate integer, p_overtime_rate_per_minute integer default null, p_tolerance_minutes integer default 0, p_standard_duration_minutes integer default null, p_consumes_quota boolean default true, p_billable boolean default true, p_is_active boolean default true` | `service_catalog` | admin | `FORBIDDEN`, `INVALID_PRICE`, `INVALID_OVERTIME`, `INVALID_DURATION`, `INVALID_SERVICE_TYPE`, 23505 (kode/nama ganda) |
+| `admin_create_package` | `p_package_id uuid, p_client_id uuid, p_service_type_id uuid, p_quota integer, p_duration_minutes integer, p_start_month date` | `client_packages` | admin | `FORBIDDEN`, `INVALID_CLIENT`, `CLIENT_INACTIVE`, `SERVICE_INACTIVE`, `INVALID_SERVICE_TYPE`, `INVALID_QUOTA`, `INVALID_DURATION`, `INVALID_BILLING_MONTH`, `MONTH_CLOSED`, 23505 (id ganda) |
+| `admin_stop_package` | `p_package_id uuid, p_stopped_on date, p_expected_updated_at timestamptz` | `client_packages` | admin | `FORBIDDEN`, `PACKAGE_NOT_FOUND`, `PACKAGE_STOPPED`, `SESSION_CONFLICT`, `MONTH_CLOSED` |
+| `admin_bulk_schedule` | `p_package_id uuid, p_therapist_id uuid, p_duration_minutes integer, p_dates date[]` | `setof package_schedules` | admin | `FORBIDDEN`, `PACKAGE_NOT_FOUND`, `INVALID_THERAPIST`, `NOT_ASSIGNED`, `INVALID_DURATION`, `SCHEDULE_OVER_QUOTA`, `MONTH_CLOSED` |
+| `admin_move_schedule` | `p_schedule_id uuid, p_new_date date, p_expected_updated_at timestamptz` | `package_schedules` | admin | `FORBIDDEN`, `SCHEDULE_NOT_FOUND`, `SESSION_CONFLICT`, `MONTH_CLOSED` |
+| `submit_session` | `p_session_id uuid, p_package_id uuid, p_client_id uuid, p_service_type_id uuid, p_service_date date, p_duration_minutes integer, p_attendance_code text default 'hadir', p_overtime_minutes integer default null, p_replaces_session_id uuid default null` | `therapist_sessions` | terapis | `FORBIDDEN`, `INVALID_ATTENDANCE_CODE`, `FUTURE_SERVICE_DATE`, `INVALID_ASSIGNMENT`, `CLIENT_INACTIVE`, `SERVICE_INACTIVE`, `PACKAGE_NOT_FOUND`, `PACKAGE_INACTIVE`, `PACKAGE_STOPPED`, `QUOTA_EXHAUSTED`, `DAILY_LIMIT`, `MIXED_SERVICE`, `REPLACES_REQUIRED`, `INVALID_REPLACEMENT`, `INVALID_OVERTIME`, `INVALID_DURATION`, `MONTH_CLOSED`, 23505 (id ganda) |
+| `update_pending_session` | `p_session_id uuid, p_expected_updated_at timestamptz, p_service_date date, p_duration_minutes integer, p_attendance_code text default null, p_overtime_minutes integer default null, p_replaces_session_id uuid default null` | `therapist_sessions` | terapis pemilik | sama seperti `submit_session` + `SESSION_NOT_FOUND`, `SESSION_NOT_PENDING`, `SESSION_CONFLICT` |
+| `delete_pending_session` | `p_session_id uuid, p_expected_updated_at timestamptz` | `therapist_sessions` | terapis pemilik | `FORBIDDEN`, `SESSION_NOT_FOUND`, `SESSION_NOT_PENDING`, `SESSION_CONFLICT`, `MONTH_CLOSED` |
+| `admin_record_session` | `p_session_id uuid, p_package_id uuid, p_therapist_id uuid, p_client_id uuid, p_service_type_id uuid, p_service_date date, p_duration_minutes integer, p_attendance_code text, p_overtime_minutes integer default null, p_overtime_billed boolean default false, p_replaces_session_id uuid default null, p_admin_note text default null` | `admin_sessions` (langsung verified) | admin | `FORBIDDEN`, `INVALID_THERAPIST`, `INVALID_ASSIGNMENT` + aturan sesi |
+| `admin_correct_session` | `p_session_id uuid, p_expected_updated_at timestamptz, p_therapist_id uuid, p_package_id uuid, p_service_type_id uuid, p_service_date date, p_duration_minutes integer, p_attendance_code text default null, p_overtime_minutes integer default null, p_overtime_billed boolean default null, p_replaces_session_id uuid default null, p_admin_note text default null` | `admin_sessions` | admin | + `SESSION_NOT_FOUND`, `SESSION_CONFLICT`, `CROSS_MONTH_CORRECTION`, `MONTH_CLOSED`. Notifikasi `session_corrected` |
+| `admin_verify_session` | `p_session_id uuid, p_expected_updated_at timestamptz, p_overtime_billed boolean default null` | `admin_sessions` | admin | `FORBIDDEN`, `SESSION_NOT_FOUND`, `SESSION_ALREADY_VERIFIED`, `SESSION_CONFLICT`, `NO_ACTIVE_PACKAGE` (sesi belum tertaut paket), `MONTH_CLOSED`. Notifikasi `session_verified` |
+| `admin_link_session_to_package` | `p_session_id uuid, p_expected_updated_at timestamptz, p_package_id uuid` | `admin_sessions` | admin | `FORBIDDEN`, `SESSION_NOT_FOUND`, `SESSION_CONFLICT`, `PACKAGE_NOT_FOUND`, `INVALID_CLIENT`, `INVALID_SERVICE_TYPE`, `QUOTA_EXHAUSTED`, `MONTH_CLOSED` |
+| `mark_notifications_read` | `ids uuid[]` | `integer` | terapis | `FORBIDDEN` |
+| `record_package_payment` | `p_payment_id uuid, p_client_id uuid, p_received_on date, p_amount integer, p_method text, p_note text, p_allocations jsonb` (`[{"package_id":…, "amount":…}]`) | `jsonb` (baris pembayaran + `allocations`) | admin, finance | `FORBIDDEN`, `INVALID_CLIENT`, `INVALID_AMOUNT`, `INVALID_PAYMENT_METHOD`, `INVALID_ALLOCATION`, `ALLOCATION_MISMATCH`, `MONTH_CLOSED`, 23505 (id ganda) |
+| `void_payment` | `p_payment_id uuid, p_reason text` | `jsonb` | admin, finance | `FORBIDDEN`, `VOID_REASON_REQUIRED`, `PAYMENT_NOT_FOUND`, `PAYMENT_ALREADY_VOIDED`, `MONTH_CLOSED`. Berlaku untuk `package_payments` dan `payments` Fase 2 |
+| `admin_close_month` | `p_month date, p_note text default null` | `month_closings` | admin | `FORBIDDEN`, `INVALID_BILLING_MONTH`, `MONTH_ALREADY_CLOSED`, `MONTH_NOT_ENDED`, `MONTH_HAS_PENDING` |
+| `admin_create_adjustment` | `p_adjustment_id uuid, p_referenced_month date, p_target_type text, p_target_id uuid, p_amount_delta integer, p_reason text, p_effective_month date default null` (null = bulan berjalan Asia/Jakarta) | `adjustments` | admin | `FORBIDDEN`, `ADJUSTMENT_REASON_REQUIRED`, `MONTH_NOT_CLOSED`, `MONTH_CLOSED`, `INVALID_ADJUSTMENT` |
+| `report_finance_month` | `p_month date` | `jsonb` `{month, closed, summary{month,cash_in,recognized,receivable,deferred}, packages[{package_id,client_id,client_name,service_type_id,month,cash_in,recognized,receivable,deferred,remaining_billing,remaining_quota}]}` | admin, finance | `FORBIDDEN`, `INVALID_BILLING_MONTH` |
+| `report_client_ledger` | `p_client_id uuid` | `jsonb` array `{date,kind,package_id,description,debit,credit,balance,ref_id}` (saldo kumulatif per paket; positif = piutang) | admin, finance | `FORBIDDEN` |
+| `report_attendance_summary` | `p_month date` | `jsonb` `{month, rows[{therapist_id,therapist_name,client_id,client_name,package_id,hadir,izin,ganti,hutang,hangus,quota,remaining}], totals{…}}` | admin, finance | `FORBIDDEN`, `INVALID_BILLING_MONTH` |
+| `report_therapist_hours` | `p_month date` | `jsonb` array `{therapist_id,therapist_name,weekday_minutes,saturday_minutes,sunday_minutes,total_minutes}` | admin, finance | `FORBIDDEN` |
+| `report_therapist_discrepancy` | `p_month date` | `jsonb` array `{therapist_id,therapist_name,reported_minutes,admin_minutes,difference_minutes,sessions[{session_id,service_date,client_id,reported_minutes,admin_minutes,label}]}` (`difference` = admin − laporan, A11) | admin, finance | `FORBIDDEN` |
+
+Fungsi bantu murni (tanpa akses data, boleh dieksekusi siapa saja): `billing_hourly_charge(p_minutes, p_rate_per_hour, p_rate_per_minute, p_tolerance) → integer`, `billing_session_charge(p_unit, p_rate, p_rate_per_minute, p_tolerance, p_minutes) → integer`.
+
+### ERD Fase 3
+
+```mermaid
+erDiagram
+  profiles ||--o{ therapist_clients : "ditugaskan"
+  clients ||--o{ therapist_clients : ""
+  clients ||--o{ packages : "membeli"
+  service_types ||--|| service_rates : "tarif (uang)"
+  service_types ||--o{ packages : ""
+  packages ||--|| package_billing : "tagihan terkunci (uang)"
+  packages ||--o{ package_schedules : "jadwal awal"
+  profiles ||--o{ package_schedules : "terapis"
+  packages ||--o{ sessions : "realisasi"
+  package_schedules |o--o{ sessions : "schedule_entry_id"
+  sessions |o--o| sessions : "replaces_session_id (Ganti)"
+  sessions ||--|| session_billing : "nilai sesi (uang)"
+  sessions ||--o{ session_revisions : "audit"
+  sessions ||--o{ notifications : ""
+  profiles ||--o{ notifications : "penerima"
+  clients ||--o{ package_payments : "transfer"
+  package_payments ||--|{ package_payment_allocations : "dibagi"
+  packages ||--o{ package_payment_allocations : ""
+  packages |o--o{ adjustments : ""
+  month_closings ||--o{ adjustments : "referenced_month"
+  clinic_settings {
+    boolean id PK
+    integer registration_fee
+    integer evaluation_interval_sessions
+  }
+```
 
 ## Cara Menjalankan Tes
 
