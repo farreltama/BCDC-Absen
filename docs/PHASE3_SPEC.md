@@ -107,7 +107,7 @@ Nama, **nomor telepon orang tua**, tanggal daftar, status aktif, terapis yang di
 - **Hutang**: klinik masih punya kewajiban memberi sesi pengganti. **Bukan piutang dan bukan tagihan ke klien.** Terselesaikan bila (a) sesi pengganti terlaksana, nilainya diakui **pada sesi pengganti**, atau (b) admin mengubahnya menjadi **Hangus**. **Dilarang hitung ganda**: sesi Hutang yang terselesaikan lewat pengganti tidak menambah pendapatan sendiri.
 - **Hangus**: dinyatakan admin bila sesi tidak bisa dipakai lagi atau tidak memenuhi kualifikasi. Tetap diakui sebagai pendapatan.
 - Terapis hanya boleh mengirim **Hadir** atau **Ganti**.
-- Sesi menunggu verifikasi tidak memakai kuota dan tidak masuk rekap, kecuali untuk **pengecekan sisa kuota saat kirim** (A3).
+- Sesi menunggu verifikasi tidak memakai kuota dan tidak masuk rekap, kecuali untuk **pengecekan sisa kuota saat kirim** (A2).
 
 ### R6. Batas harian
 Untuk satu klien pada satu tanggal, **semua sesi** (terapis mana pun, semua paket) harus **satu jenis layanan** dan **total durasi ≤ 120 menit**. Pengiriman kedua yang sah tetap diterima, mis. dua sesi 60 menit. Dua sesi yang identik tetap boleh selama batas ini tidak terlewati (tidak ada unique klien + tanggal). Penolakan tidak boleh membocorkan data terapis lain, cukup pesan umum.
@@ -117,6 +117,7 @@ Simpan terpisah: **durasi jadwal**, **durasi aktual** (dasar jam kerja), dan **d
 
 - Durasi lebih pendek dari paket tetap ditagih sebesar durasi paket (45 menit dari paket 60 menit → tagih 60).
 - Durasi tertagih = max(aktual, durasi paket) bila overtime ditagihkan. Bila tidak, = durasi paket.
+- Overtime hanya berlaku untuk konseling psikolog (R8). Untuk layanan lain, durasi tertagih **selalu** sama dengan durasi paket. Untuk satuan `per_sesi`, nilai sesi tetap satu tarif sesi berapa pun durasinya.
 
 ### R8. Overtime (hanya konseling psikolog)
 1. Terapis/psikolog hanya mengisi **menit kelebihan**, tanpa nominal.
@@ -148,6 +149,8 @@ Dihitung **per paket**, lalu dijumlahkan, untuk bulan M:
 - **Admin**: akses penuh.
 - **Terapis**: hanya portal (input sesi, sesi sendiri, edit dan hapus selama belum diverifikasi, notifikasi). **Tidak melihat nominal uang apa pun**, termasuk tarif layanan, harga sesi, tagihan, dan isi notifikasi. Boleh melihat satuan tagih, durasi standar, dan sisa kuota paket.
 - **Finance**: mencatat pembayaran, melihat laporan keuangan, melihat jadwal dan absensi **hanya baca**, **tanpa** akses verifikasi.
+- **Terapis nonaktif atau resign**: admin mengisi status dan tanggal resign. Akses portal diblokir **di database**, bukan hanya di UI. Sesi lamanya tetap ada di laporan.
+- Terapis hanya melihat klien dan paket aktif yang diizinkan untuknya, serta sesi miliknya sendiri. Ia tidak melihat absensi terapis lain.
 - Pembatasan dilakukan **di database** (tabel atau fungsi terpisah untuk data uang, bukan sekadar menyembunyikan di UI). Kolom harga tidak boleh bisa dibaca JWT terapis lewat jalur apa pun (tabel, view, RPC, payload notifikasi).
 
 ### R13. Koreksi dan closing
@@ -159,7 +162,7 @@ Dihitung **per paket**, lalu dijumlahkan, untuk bulan M:
 Dijalankan di akhir setiap paket dan boleh berkala tiap kelipatan sesi tertentu (angka diatur admin di pengaturan klinik). Dicatat sebagai sesi tersendiri dan dihitung ke jam kerja. Kuota, tarif, dan penagihannya: lihat Q2.
 
 ### R15. Absensi: tampilan dan ringkasan
-- Kalender per paket per bulan, **dua baris**: Jadwal awal dan Realisasi. Kolom Senin–Jumat, lalu blok Sabtu, tanpa Minggu. Sesi di hari Minggu tidak boleh hilang, tampilkan di panel "Di luar kalender".
+- Kalender per paket per bulan, **dua baris**: Jadwal awal dan Realisasi. Yang tampil adalah semua paket aktif pada bulan itu, **termasuk paket dari bulan sebelumnya yang masih punya sisa kuota**. Kolom Senin–Jumat, lalu blok Sabtu, tanpa Minggu. Sesi di hari Minggu tidak boleh hilang, tampilkan di panel "Di luar kalender".
 - Slot 1 dan 2 hanyalah tata letak sel. Bila ada lebih dari dua sesi, tampilkan "+n". Batas sesungguhnya adalah R6.
 - Panel **Perlu verifikasi (n)** dan panel **Perlu dihubungkan ke paket** (sesi lama tanpa paket).
 - Filter terapis dan pencarian klien atau paket.
@@ -167,6 +170,7 @@ Dijalankan di akhir setiap paket dan boleh berkala tiap kelipatan sesi tertentu 
 
 ### R16. Menu
 - **Admin**: Dashboard, Klien & Paket, Absensi, Keuangan, Pengaturan (Layanan & Tarif, Terapis & Akun, Akun Admin/Finance, Pengaturan Klinik, Simulasi Portal Terapis).
+- **Klien & Paket** punya filter status paket **Aktif, Belum lunas, Selesai, Semua**, serta pencarian klien atau paket. **Terapis & Akun** menyimpan status aktif atau resign beserta tanggalnya.
 - **Finance**: Dashboard keuangan, Klien & Paket (baca + catat pembayaran), Absensi (baca), Keuangan.
 - **Terapis**: Input Sesi, Sesi Saya, Notifikasi.
 - Antrean verifikasi menjadi panel di Absensi. Halaman lama boleh tetap sebagai tab.
@@ -261,6 +265,19 @@ Export Excel dan Google Sheets perlu format yang divalidasi pengguna klinik lebi
 8. Apakah orang bagian keuangan perlu melihat sesi yang masih menunggu verifikasi, atau cukup yang sudah terverifikasi?
 9. Aturan "2 jam per hari satu jenis terapi": apakah sesi konseling psikolog dan Evaluasi pada hari yang sama dengan terapi juga dilarang?
 10. Seberapa cepat butuh dipakai: demo Desember memakai versi lama, atau harus sudah mengikuti aturan paket yang baru?
+11. Aturan koreksi menyebut sesi terverifikasi "boleh dikoreksi selama masih di bulan yang sama". Maksudnya (a) boleh dikoreksi sampai bulan itu ditutup (closing), atau (b) hanya selama kalender masih di bulan itu, sehingga mulai tanggal 1 bulan berikutnya koreksi harus lewat adjustment walau belum closing? Spesifikasi sementara memakai (a).
+
+### Catatan audit Product (14 Des 2026)
+
+Spesifikasi dibandingkan ulang dengan kedua dokumen sumber. Perubahan yang dibuat hanya perbaikan salah baca atau butir yang terlewat. Tidak ada keputusan user yang diubah.
+
+- R5: rujukan pengecekan kuota saat kirim diperbaiki dari A3 menjadi **A2**.
+- R7: ditegaskan bahwa overtime hanya untuk konseling. Layanan lain selalu ditagih sebesar durasi paket, dan `per_sesi` tetap satu tarif per sesi.
+- R12: ditambahkan status **nonaktif/resign** yang memblokir portal di database. Terapis hanya melihat klien dan paket yang diizinkan, sesuai PRD.
+- R15: kalender juga menampilkan paket dari bulan sebelumnya yang masih punya sisa kuota, sesuai PRD.
+- R16: ditambahkan filter status paket (Aktif, Belum lunas, Selesai, Semua) dan status resign terapis, sesuai PRD.
+- Bagian 7: ditambahkan Q11 (arti "selama masih di bulan yang sama" pada aturan koreksi).
+- Gambar ringkasan pada sumber memperlihatkan "Sisa 6/8" di samping Hadir 4. Angka contoh ini tidak konsisten dengan rumus Sisa, jadi rumus R15 tetap dipakai sampai Q6 dijawab.
 
 ## 8. Cara kerja (worktree dan cabang)
 
