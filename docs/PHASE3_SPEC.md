@@ -300,3 +300,45 @@ Aturan umum: hanya chat Run, Deploy & QA yang boleh push cabang `integrasi-fase3
 ## 9. Format laporan akhir
 
 1. Apa yang dikerjakan per poin tugas, 2. file dan commit, 3. hasil `npm test` dan `npm run build` (angka dan kutipan error), 4. asumsi yang diambil, 5. permintaan ke chat lain, 6. pertanyaan untuk user. Tanya user hanya bila keputusan benar-benar menghalangi. Selain itu, ambil asumsi paling aman, catat, lalu lanjut.
+
+## 10. Matriks izin per peran
+
+Tanda: **✓** boleh, **baca** hanya melihat, **—** tidak boleh. Semua batas ditegakkan di database (RLS, RPC, atau view terpisah), bukan hanya disembunyikan di UI. "Nominal" berarti tarif, harga sesi, tagihan, biaya registrasi, rupiah overtime, pembayaran, dan angka keuangan.
+
+| Area | Aksi | Admin | Terapis | Finance |
+|---|---|:---:|:---:|:---:|
+| Dashboard | KPI keuangan dan grafik | ✓ | — | ✓ |
+| Klien & Paket | Lihat daftar klien, paket, status pembayaran | ✓ | — ¹ | baca |
+| | Tambah atau ubah klien (nama, telepon orang tua, terapis yang diizinkan) | ✓ | — | — |
+| | **Buat paket** atau paket tambahan | ✓ | — | — |
+| | Hentikan paket (tanggal berhenti, sisa jadi Hangus) | ✓ | — | — |
+| | **Catat pembayaran** (termasuk dibagi ke beberapa paket) | ✓ | — | ✓ |
+| | Void pembayaran dengan alasan | ✓ | — | ✓ |
+| Jadwal awal | **Lihat jadwal** | ✓ | baca ² | baca |
+| | Isi, isi massal, atau pindahkan jadwal | ✓ | — | — |
+| Absensi | Lihat kalender dan Ringkasan | ✓ | — | baca (A9) |
+| | Kirim sesi Hadir atau Ganti | ✓ | ✓ ³ | — |
+| | Catat Izin, Hutang, Hangus | ✓ | — | — |
+| | Edit atau hapus sesi yang belum diverifikasi | ✓ | ✓ milik sendiri | — |
+| | Isi menit kelebihan konseling | ✓ | ✓ tanpa rupiah | — |
+| | **Verifikasi** dan centang "Tagihkan tambahan" | ✓ | — | — |
+| | Tautkan Ganti ke Izin atau Hutang | ✓ | — ⁴ | — |
+| | Koreksi sesi terverifikasi (bulan belum ditutup) | ✓ | — | — |
+| | Hubungkan data lama ke paket | ✓ | — | — |
+| Keuangan | Lihat 4 KPI dan buku besar per klien | ✓ | — | ✓ |
+| | **Closing** bulan | ✓ | — | — |
+| | **Adjustment** setelah closing | ✓ | — | — |
+| | Export Excel, sinkron Google Sheets (Gelombang 2) | ✓ | — | — ⁵ |
+| | Selisih Terapis dan jam kerja (Gelombang 2) | ✓ | — | baca ⁵ |
+| Nominal | **Lihat nominal** di layar, jaringan, notifikasi, tabel | ✓ | — | ✓ |
+| | Lihat satuan tagih, durasi standar, sisa kuota paket | ✓ | ✓ | ✓ |
+| Pengaturan | Layanan & Tarif, Pengaturan Klinik | ✓ | — | — |
+| | Buat akun, reset sandi, nonaktifkan atau resign (terapis, admin, finance) | ✓ | — | — |
+| | Simulasi Portal Terapis (Gelombang 2, hanya-baca, A12) | ✓ | — | — |
+| Notifikasi | Baca dan tandai dibaca | — | ✓ milik sendiri | — |
+
+1. Terapis hanya melihat klien dan paket aktif yang diizinkan, lewat form Input Sesi: nama klien, layanan, satuan, durasi standar, sisa kuota. Tanpa nominal.
+2. Asumsi Product (P1): terapis hanya membaca jadwal awal yang menyebut dirinya sebagai terapis (tanggal, klien, durasi), tanpa nominal.
+3. Hanya untuk paket aktif yang diizinkan dan masih punya sisa kuota (A2), serta lolos batas harian (R6).
+4. Asumsi Product (P2): terapis mengirim Ganti, lalu admin wajib menautkannya ke Izin atau Hutang sebelum verifikasi. Bila nanti terapis diizinkan memilih sendiri, pilihan hanya menampilkan tanggal dan kode, tanpa nominal.
+5. Asumsi Product (P3): ekspor tetap khusus admin seperti website lama. Finance boleh membaca jam kerja dan Selisih Terapis karena menjadi dasar gaji. Keduanya bisa diubah di `PHASE3_DECISIONS.md`.
