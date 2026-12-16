@@ -158,8 +158,9 @@ export function workMinutes(
 export function summarizeSessions(
   codes: AttendanceCode[],
   unitValue: number,
+  consumesQuota = true, // Evaluasi is billed per session but uses no package quota.
 ): { quotaUsed: number; recognized: number } {
-  const quotaUsed = codes.filter(usesQuota).length;
+  const quotaUsed = consumesQuota ? codes.filter(usesQuota).length : 0;
   return {
     quotaUsed,
     recognized: codes.filter(recognizesRevenue).length * unitValue,

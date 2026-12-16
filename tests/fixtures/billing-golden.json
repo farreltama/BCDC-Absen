@@ -154,6 +154,14 @@
     { "name": "izin tidak memakai kuota", "rate": 225000, "codes": ["izin", "hadir"], "expected": { "quota_used": 1, "recognized": 225000 } },
     { "name": "campuran", "rate": 225000, "codes": ["hadir", "hutang", "ganti", "hadir", "hangus", "izin"], "expected": { "quota_used": 4, "recognized": 900000 } }
   ],
+  "evaluation": {
+    "code": "E",
+    "rate": 275000,
+    "billable": true,
+    "consumes_quota": false,
+    "codes": ["hadir"],
+    "expected": { "quota_used": 0, "recognized": 275000 }
+  },
   "work_hours": [
     { "name": "hadir memakai durasi aktual", "code": "hadir", "scheduled": 60, "actual": 45, "expected": 45 },
     { "name": "ganti memakai durasi aktual", "code": "ganti", "scheduled": 60, "actual": 50, "expected": 50 },

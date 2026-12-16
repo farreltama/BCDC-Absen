@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { stripMoney } from "../domain/privacy";
 import { readAllRows } from "./pagination";
+import type { Database } from "../types/database";
 import type {
   Adjustment,
   AdminCorrectSessionV3Input,
@@ -42,16 +43,21 @@ import type {
   VerifySessionV3Input,
 } from "../types/domain";
 
+type Schema = Database["public"];
+export type DbRelation = keyof Schema["Tables"] | keyof Schema["Views"];
+export type DbFunction = keyof Schema["Functions"];
+
 export const DB = {
+  // Names are checked against src/types/database.ts (npm run gen:types).
   tables: {
-    serviceCatalog: "service_types",
+    serviceCatalog: "service_catalog",
     therapistServices: "therapist_service_types",
     clinicSettings: "clinic_settings",
     clients: "clients",
     packages: "client_packages",
     therapistPackages: "therapist_packages",
     schedules: "package_schedules",
-    sessions: "sessions",
+    sessions: "admin_sessions",
     therapistSessions: "therapist_sessions",
     payments: "package_payments",
     closings: "month_closings",
@@ -66,6 +72,7 @@ export const DB = {
     correctSession: "admin_correct_session",
     verifySession: "admin_verify_session",
     linkSession: "admin_link_session_to_package",
+    saveService: "admin_save_service_type",
     createPackage: "admin_create_package",
     stopPackage: "admin_stop_package",
     bulkSchedule: "admin_bulk_schedule",
@@ -79,7 +86,10 @@ export const DB = {
     attendanceSummary: "report_attendance_summary",
     markNotificationsRead: "mark_notifications_read",
   },
-} as const;
+} as const satisfies {
+  tables: Record<string, DbRelation>;
+  rpc: Record<string, DbFunction>;
+};
 
 // Explicit column lists: therapists never select with "*" so a future money column cannot leak.
 export const THERAPIST_SESSION_COLUMNS = [
@@ -328,6 +338,29 @@ export function monthStart(year: number, month: number): string {
   return `${year}-${pad(month)}-01`;
 }
 
+export async function saveService(
+  client: SupabaseClient,
+  id: string,
+  input: ServiceCatalogInput & { is_active?: boolean },
+): Promise<ServiceCatalogItem> {
+  const { data, error } = await client.rpc(DB.rpc.saveService, {
+    p_id: id,
+    p_code: input.code.trim(),
+    p_name: input.name.trim(),
+    p_category: input.category,
+    p_billing_unit: input.billing_unit,
+    p_rate: input.rate,
+    p_overtime_rate_per_minute: input.overtime_rate_per_minute ?? null,
+    p_tolerance_minutes: input.tolerance_minutes ?? 0,
+    p_standard_duration_minutes: input.standard_duration_minutes ?? null,
+    p_consumes_quota: input.consumes_quota ?? true,
+    p_billable: input.billable ?? true,
+    p_is_active: input.is_active ?? true,
+  });
+  if (error) throw error;
+  return data as ServiceCatalogItem;
+}
+
 export function createSupabaseBillingService(
   client: SupabaseClient,
 ): BillingService {
@@ -411,19 +444,17 @@ export function createSupabaseBillingService(
       return rows.map((row) => pick(row, THERAPIST_SERVICE_COLUMNS));
     },
     async createServiceCatalogItem(input) {
-      return single(
-        client.from(t.serviceCatalog).insert(input).select("*").single(),
-      );
+      return saveService(client, crypto.randomUUID(), {
+        ...input,
+        is_active: true,
+      });
     },
     async updateServiceCatalogItem(id, patch) {
-      return single(
-        client
-          .from(t.serviceCatalog)
-          .update(patch)
-          .eq("id", id)
-          .select("*")
-          .single(),
+      // The RPC replaces the whole row, so unchanged values are read first.
+      const current = await single<ServiceCatalogItem>(
+        client.from(t.serviceCatalog).select("*").eq("id", id).single(),
       );
+      return saveService(client, id, { ...current, ...patch });
     },
     async getClinicSettings() {
       return single(client.from(t.clinicSettings).select("*").single());
@@ -433,7 +464,7 @@ export function createSupabaseBillingService(
         client
           .from(t.clinicSettings)
           .update(patch)
-          .eq("singleton", true)
+          .eq("id", true)
           .select("*")
           .single(),
       );
@@ -742,6 +773,7 @@ export function createSupabaseBillingService(
           p_target_id: input.target_id,
           p_amount_delta: input.amount_delta,
           p_reason: input.reason,
+          p_effective_month: input.effective_month ?? null,
         },
       );
       return row;

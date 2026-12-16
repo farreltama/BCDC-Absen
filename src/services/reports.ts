@@ -171,6 +171,14 @@ export function withMonthlyReports(base: BaseService): DataService {
       };
     },
   };
+  // Phase 3 never computes money in the client: these phase 2 reports remain for demo only.
+  if (base.mode === "supabase") {
+    const legacy = async (): Promise<never> => {
+      throw new Error("LEGACY_REPLACED: gunakan getFinanceReport.");
+    };
+    service.getMonthlyRevenue = legacy;
+    service.getMonthlyPaymentSummary = legacy;
+  }
   // Normalize every service failure, including pagination and network rejections.
   return new Proxy(service, {
     get(target, key) {

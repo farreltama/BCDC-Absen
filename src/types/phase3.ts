@@ -335,10 +335,13 @@ export interface CreateAdjustmentInput {
   target_id: string | null;
   amount_delta: number;
   reason: string;
+  /** Open month that receives the correction; omitted = current month (Asia/Jakarta). */
+  effective_month?: string | null;
 }
 
 export interface Adjustment extends CreateAdjustmentInput {
   effective_month: string; // current open month (A8)
+  package_id: string | null;
   created_by: string;
   created_at: string;
 }
@@ -360,6 +363,7 @@ export interface PackageLedgerRow extends AccrualSummary {
   client_name: string;
   service_type_id: string;
   remaining_billing: number;
+  remaining_quota: number;
 }
 
 export interface MonthlyFinanceReport {
@@ -412,7 +416,7 @@ export interface AttendanceSummary {
   >;
 }
 
-/** Attendance month for therapists-safe views and admin/finance read-only view. No money. */
+/** Admin and finance attendance month (the summary report rejects therapists). No money. */
 export interface MonthlyAttendanceV3 {
   month: string;
   packages: TherapistPackage[];
