@@ -82,13 +82,19 @@ if (!therapistToken) {
 } else {
   const spec = await http('/rest/v1/', { token: therapistToken });
   const { tables, rpcs } = listPaths(spec.json);
+  let rowsSeen = 0;
   for (const t of tables) {
     const r = await http(`/rest/v1/${t}?select=*&limit=100`, { token: therapistToken });
     if (r.status !== 200) { notes.push(`terapis: ${t} -> HTTP ${r.status} (ditolak, baik)`); continue; }
+    if (Array.isArray(r.json)) rowsSeen += r.json.length;
     scan(`terapis/${t}`, r.json);
     if (MONEY_TEXT.test(r.text)) findings.push(`terapis/${t}: teks berformat "Rp" ditemukan`);
   }
-  notes.push(`terapis: ${tables.length} tabel/view diperiksa.`);
+  notes.push(`terapis: ${tables.length} tabel/view diperiksa, ${rowsSeen} baris terbaca.`);
+  // Tanpa satu baris pun, uji ini tidak membuktikan apa-apa (profil atau seed belum terhubung).
+  if (tables.length === 0 || rowsSeen === 0) {
+    findings.push('terapis: tidak ada data yang terbaca. Uji TIDAK MEYAKINKAN; periksa profil, penugasan, dan seed');
+  }
   if (rpcs.length) notes.push(`RPC yang perlu ditinjau manual (tidak dipanggil): ${rpcs.join(', ')}`);
 }
 

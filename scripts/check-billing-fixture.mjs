@@ -25,10 +25,20 @@ try {
   process.exit(1);
 }
 
-const cases = Array.isArray(data) ? data : data.cases;
-if (!Array.isArray(cases) || cases.length === 0) {
-  console.error(`${path} harus berisi array kasus uji (atau properti "cases") yang tidak kosong.`);
+// Format fixture: objek berisi bagian bernama (per_jam, accrual, ...). Setiap bagian berupa
+// array kasus atau objek. Bagian kosong menandakan fixture rusak.
+if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  console.error(`${path} harus berupa objek berisi bagian kasus uji.`);
   process.exit(1);
 }
 
-console.log(`${path} valid: ${cases.length} kasus uji.`);
+const sections = Object.entries(data).filter(([, v]) => v && typeof v === 'object');
+const empty = sections.filter(([, v]) => (Array.isArray(v) ? v.length : Object.keys(v).length) === 0);
+if (sections.length === 0 || empty.length > 0) {
+  const names = empty.map(([k]) => k).join(', ');
+  console.error(`${path} tidak memiliki bagian kasus uji${names ? ` (bagian kosong: ${names})` : ''}.`);
+  process.exit(1);
+}
+
+const total = sections.reduce((n, [, v]) => n + (Array.isArray(v) ? v.length : 1), 0);
+console.log(`${path} valid: ${sections.length} bagian, ${total} kasus uji.`);

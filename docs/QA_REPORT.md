@@ -21,7 +21,7 @@ Acuan utama: `docs/PHASE3_ACCEPTANCE.md` (skenario S1–S15, `fase3/product`). A
 | Pemeriksaan | Perintah | Di mana | Keterangan |
 |---|---|---|---|
 | Typecheck | `npm run typecheck` | CI job `check` | Setiap push dan PR |
-| Fixture penagihan | `npm run check:fixture` | CI job `check` | Melewati bila fixture belum ada. Ganti ke `check:fixture:required` setelah `tests/fixtures/billing-golden.json` masuk dari Back-end |
+| Fixture penagihan | `npm run check:fixture:required` | CI job `check` | Wajib ada sejak Back-end di-merge. Dibaca tes TypeScript (`src/domain`) dan tes SQL (`tests/database-phase3.test.ts`) |
 | Tes unit dan database | `npm test` | CI job `check` | |
 | Build | `npm run build` | CI job `check` | |
 | Kerahasiaan nominal, Supabase lokal | `npm run qa:confidentiality` | CI job `confidentiality-local` | Hanya berjalan setelah `supabase/migrations/0004_*.sql` ada. Tidak memakai kredensial hosted |

@@ -16,7 +16,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run check:fixture
+      - run: npm run check:fixture:required
       - run: npm test
       - run: npm run build
 
@@ -31,13 +31,15 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Cek migrasi 0004
+      - name: Cek migrasi 0004 dan seed Fase 3
         id: gate
         run: |
-          if ls supabase/migrations/0004_*.sql >/dev/null 2>&1; then
+          # Tanpa seed Fase 3 yang menautkan akun ke profil dan data, uji ini tidak meyakinkan.
+          if ls supabase/migrations/0004_*.sql >/dev/null 2>&1 && ls supabase/seed/phase3_*.sql >/dev/null 2>&1; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Migrasi 0004 belum ada. Job dilewati." ; echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Migrasi 0004 atau seed supabase/seed/phase3_*.sql belum ada. Job dilewati."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.gate.outputs.ready == 'true'
         run: npm ci
@@ -50,24 +52,18 @@ jobs:
         run: |
           supabase start
           supabase db reset --local
-      - name: Ambil kunci lokal dan buat akun uji
+      - name: Buat akun uji lokal dan jalankan seed Fase 3
         if: steps.gate.outputs.ready == 'true'
         run: |
           eval "$(supabase status -o env | sed -E 's/^([A-Z_]+)=(.*)$/export \1="\2"/')"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
           echo "QA_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "QA_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY" >> "$GITHUB_ENV"
-          echo "::add-mask::$SERVICE_ROLE_KEY"
-          # Akun uji sementara hanya untuk runner ini. Kata sandi dibuat acak per run.
-          PASS="$(openssl rand -base64 24)"
-          echo "::add-mask::$PASS"
-          for EMAIL in terapis.a@uji.local terapis.b@uji.local; do
-            curl -sS -o /dev/null -w "%{http_code} $EMAIL\n" -X POST "$API_URL/auth/v1/admin/users" \
-              -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
-              -H "Content-Type: application/json" \
-              --data "{\"email\":\"$EMAIL\",\"password\":\"$PASS\",\"email_confirm\":true}"
+          # Akun Auth sementara (sandi acak per run). Seed mencari akun ini lewat email dan membuat profil serta data.
+          API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node scripts/ci-local-accounts.mjs
+          for f in supabase/seed/phase3_*.sql; do
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$f"
           done
-          echo "QA_THERAPIST_EMAIL=terapis.a@uji.local" >> "$GITHUB_ENV"
-          echo "QA_THERAPIST_PASSWORD=$PASS" >> "$GITHUB_ENV"
       - name: Uji kerahasiaan nominal (lokal)
         if: steps.gate.outputs.ready == 'true'
         run: npm run qa:confidentiality
