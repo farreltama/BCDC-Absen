@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on: [push, pull_request]
 
@@ -53,7 +53,7 @@ jobs:
       - if: steps.gate.outputs.migrations == 'true'
         uses: supabase/setup-cli@v1
         with:
-          version: 2.x
+          version: latest
       - name: Jalankan Supabase lokal dan terapkan migrasi
         if: steps.gate.outputs.migrations == 'true'
         run: |
