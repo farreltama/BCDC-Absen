@@ -394,15 +394,17 @@ export interface AttendanceSummaryRow {
   therapist_name: string;
   client_id: string;
   client_name: string;
-  package_id: string;
+  /** Null for legacy sessions that are not linked to a package yet. */
+  package_id: string | null;
   hadir: number;
   izin: number;
   ganti: number;
   hutang: number;
   hangus: number;
-  quota: number;
+  /** 0 for standalone Evaluasi purchases; null without a package. */
+  quota: number | null;
   /** Cumulative: quota minus quota-consuming sessions up to the end of the month. */
-  remaining: number;
+  remaining: number | null;
 }
 
 export interface AttendanceSummary {
@@ -411,7 +413,13 @@ export interface AttendanceSummary {
   totals: Pick<
     AttendanceSummaryRow,
     "hadir" | "izin" | "ganti" | "hutang" | "hangus"
-  >;
+  > & {
+    /** Therapy quota, counted once per package. */
+    quota: number;
+    remaining: number;
+    /** Units forfeited by packages stopped in this month. */
+    forfeited: number;
+  };
 }
 
 /** Admin and finance attendance month (the summary report rejects therapists). No money. */
