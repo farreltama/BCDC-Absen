@@ -1068,6 +1068,7 @@ describe("phase 3 database contract", () => {
     "INVALID_SCHEDULE_DATE",
     "INVALID_STOP_DATE",
     "PACKAGE_HAS_PENDING",
+    "EVALUATION_PACKAGE_REQUIRED",
     "GANTI_NOT_LINKED",
     "THERAPIST_RESIGNED",
   ])("maps %s to stable Indonesian text", (code) => {

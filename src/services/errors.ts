@@ -76,6 +76,8 @@ const messages: Record<string, string> = {
   INVALID_STOP_DATE: "Tanggal berhenti berada di luar periode paket.",
   PACKAGE_HAS_PENDING:
     "Paket belum dapat dihentikan karena masih ada sesi yang menunggu verifikasi.",
+  EVALUATION_PACKAGE_REQUIRED:
+    "Evaluasi harus dicatat pada paket Evaluasi. Buat atau pilih paket Evaluasi klien ini.",
   DEMO_UNSUPPORTED: "Fitur ini tidak tersedia di mode demo.",
 };
 
@@ -150,7 +152,7 @@ export function toFriendlyError(error: unknown): string {
   // Only controlled Indonesian validation messages may reach the interface.
   if (
     Object.values(messages).includes(message) ||
-    /^(Anda tidak |Minimal satu |Akses dari |Layanan akun |Pembuatan akun |Status akun |Data tidak |Proses gagal |Koneksi bermasalah|Sesi login |Sesi telah |Sesi sudah |Sesi hanya |Sesi tidak |Pembayaran |Jumlah pembayaran |Kode layanan |Kode kehadiran |Harga harus |Metode pembayaran |Terapis harus |Layanan harus |Layanan tidak |Data belum |Data terkait |Data yang sama |Username |Kata sandi |Nama |Jabatan |Bidang |Peran |ID akun |Status aktif |Permintaan |Tindakan |Isi |Bulan |Tahun |Durasi |Klien |Jenis layanan |Profil |Anda belum |Fitur ini |Total sesi |Pada satu tanggal |Kuota paket |Klien belum |Klien dengan |Jumlah jadwal |Jumlah pembagian |Setiap pembagian |Bulan ini |Paket |Sesi Ganti |Menit kelebihan Sesi tidak aktif)/.test(
+    /^(Anda tidak |Minimal satu |Akses dari |Layanan akun |Pembuatan akun |Status akun |Data tidak |Proses gagal |Koneksi bermasalah|Sesi login |Sesi telah |Sesi sudah |Sesi hanya |Sesi tidak |Pembayaran |Jumlah pembayaran |Kode layanan |Kode kehadiran |Harga harus |Metode pembayaran |Terapis harus |Layanan harus |Layanan tidak |Evaluasi harus |Data belum |Data terkait |Data yang sama |Username |Kata sandi |Nama |Jabatan |Bidang |Peran |ID akun |Status aktif |Permintaan |Tindakan |Isi |Bulan |Tahun |Durasi |Klien |Jenis layanan |Profil |Anda belum |Fitur ini |Total sesi |Pada satu tanggal |Kuota paket |Klien belum |Klien dengan |Jumlah jadwal |Jumlah pembagian |Setiap pembagian |Bulan ini |Paket |Sesi Ganti |Menit kelebihan Sesi tidak aktif)/.test(
       message,
     )
   )
