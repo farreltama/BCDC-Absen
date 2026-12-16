@@ -4,7 +4,7 @@ const messages: Record<string, string> = {
   FUTURE_SERVICE_DATE: "Sesi hanya dapat dicatat setelah diberikan.",
   INVALID_THERAPIST: "Terapis harus aktif.",
   INVALID_CLIENT: "Klien harus aktif.",
-  INVALID_SERVICE_TYPE: "Layanan harus aktif.",
+  INVALID_SERVICE_TYPE: "Layanan tidak sesuai untuk tindakan ini.",
   INVALID_ASSIGNMENT: "Klien belum ditugaskan kepada terapis ini.",
   FORBIDDEN: "Anda tidak memiliki izin untuk tindakan ini.",
   SESSION_CONFLICT: "Sesi telah diperbarui. Muat ulang sebelum melanjutkan.",
@@ -153,7 +153,7 @@ export function toFriendlyError(error: unknown): string {
   // Only controlled Indonesian validation messages may reach the interface.
   if (
     Object.values(messages).includes(message) ||
-    /^(Anda tidak |Minimal satu |Akses dari |Layanan akun |Pembuatan akun |Status akun |Data tidak |Proses gagal |Koneksi bermasalah|Sesi login |Sesi telah |Sesi sudah |Sesi hanya |Sesi tidak |Pembayaran |Jumlah pembayaran |Kode layanan |Kode kehadiran |Harga harus |Metode pembayaran |Terapis harus |Layanan harus |Data belum |Data terkait |Data yang sama |Username |Kata sandi |Nama |Jabatan |Bidang |Peran |ID akun |Status aktif |Permintaan |Tindakan |Isi |Bulan |Tahun |Durasi |Klien |Jenis layanan |Profil |Anda belum |Fitur ini |Total sesi |Pada satu tanggal |Kuota paket |Klien belum |Klien dengan |Jumlah jadwal |Jumlah pembagian |Setiap pembagian |Bulan ini |Paket |Sesi Ganti |Menit kelebihan Sesi tidak aktif)/.test(
+    /^(Anda tidak |Minimal satu |Akses dari |Layanan akun |Pembuatan akun |Status akun |Data tidak |Proses gagal |Koneksi bermasalah|Sesi login |Sesi telah |Sesi sudah |Sesi hanya |Sesi tidak |Pembayaran |Jumlah pembayaran |Kode layanan |Kode kehadiran |Harga harus |Metode pembayaran |Terapis harus |Layanan harus |Layanan tidak |Data belum |Data terkait |Data yang sama |Username |Kata sandi |Nama |Jabatan |Bidang |Peran |ID akun |Status aktif |Permintaan |Tindakan |Isi |Bulan |Tahun |Durasi |Klien |Jenis layanan |Profil |Anda belum |Fitur ini |Total sesi |Pada satu tanggal |Kuota paket |Klien belum |Klien dengan |Jumlah jadwal |Jumlah pembagian |Setiap pembagian |Bulan ini |Paket |Sesi Ganti |Menit kelebihan Sesi tidak aktif)/.test(
       message,
     )
   )
