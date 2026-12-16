@@ -56,10 +56,12 @@ function scan(label, value, path = '') {
   }
 }
 
+// Path root "/" adalah dokumen OpenAPI, bukan tabel. Ikut dipindai, ia menghasilkan temuan palsu
+// (nama kolom dan definisi dibaca sebagai nilai). Hanya path tabel/view yang diperiksa.
 function listPaths(spec) {
   const paths = Object.keys(spec?.paths ?? {});
   return {
-    tables: paths.filter((p) => !p.startsWith('/rpc/')).map((p) => p.slice(1)),
+    tables: paths.filter((p) => p !== '/' && !p.startsWith('/rpc/')).map((p) => p.slice(1)),
     rpcs: paths.filter((p) => p.startsWith('/rpc/')).map((p) => p.slice(5)),
   };
 }
