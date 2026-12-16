@@ -20,8 +20,9 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Uji kerahasiaan nominal terhadap Supabase LOKAL (Docker di runner GitHub).
-  # Tidak memakai kredensial hosted. Langkah berjalan hanya setelah migrasi 0004 ada.
+  # Supabase LOKAL (Docker di runner GitHub). Tidak memakai kredensial hosted.
+  # - Migrasi dan gen:types berjalan bila 0004 ada.
+  # - Uji kerahasiaan nominal berjalan bila 0004 DAN seed Fase 3 ada.
   confidentiality-local:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -34,26 +35,47 @@ jobs:
       - name: Cek migrasi 0004 dan seed Fase 3
         id: gate
         run: |
-          # Tanpa seed Fase 3 yang menautkan akun ke profil dan data, uji ini tidak meyakinkan.
-          if ls supabase/migrations/0004_*.sql >/dev/null 2>&1 && ls supabase/seed/phase3_*.sql >/dev/null 2>&1; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          if ls supabase/migrations/0004_*.sql >/dev/null 2>&1; then
+            echo "migrations=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Migrasi 0004 atau seed supabase/seed/phase3_*.sql belum ada. Job dilewati."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Migrasi 0004 belum ada. Seluruh job dilewati."
+            echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.gate.outputs.ready == 'true'
+          # Tanpa seed Fase 3 yang menautkan akun ke profil dan data, uji kerahasiaan tidak meyakinkan.
+          if ls supabase/seed/phase3_*.sql >/dev/null 2>&1; then
+            echo "seed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Seed supabase/seed/phase3_*.sql belum ada. Uji kerahasiaan dilewati."
+            echo "seed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.migrations == 'true'
         run: npm ci
-      - if: steps.gate.outputs.ready == 'true'
+      - if: steps.gate.outputs.migrations == 'true'
         uses: supabase/setup-cli@v1
         with:
           version: 2.x
-      - name: Jalankan Supabase lokal (migrasi + seed)
-        if: steps.gate.outputs.ready == 'true'
+      - name: Jalankan Supabase lokal dan terapkan migrasi
+        if: steps.gate.outputs.migrations == 'true'
         run: |
           supabase start
           supabase db reset --local
+      - name: Bandingkan tipe hasil gen:types dengan yang di-commit
+        id: types
+        if: steps.gate.outputs.migrations == 'true'
+        run: |
+          npm run gen:types
+          git diff src/types/database.ts > database-types.diff
+          git diff --exit-code --stat src/types/database.ts
+      - name: Simpan diff tipe untuk Back-end
+        if: failure() && steps.types.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-types-diff
+          path: |
+            database-types.diff
+            src/types/database.ts
       - name: Buat akun uji lokal dan jalankan seed Fase 3
-        if: steps.gate.outputs.ready == 'true'
+        if: steps.gate.outputs.migrations == 'true' && steps.gate.outputs.seed == 'true'
         run: |
           eval "$(supabase status -o env | sed -E 's/^([A-Z_]+)=(.*)$/export \1="\2"/')"
           echo "::add-mask::$SERVICE_ROLE_KEY"
@@ -65,8 +87,8 @@ jobs:
             psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$f"
           done
       - name: Uji kerahasiaan nominal (lokal)
-        if: steps.gate.outputs.ready == 'true'
+        if: steps.gate.outputs.migrations == 'true' && steps.gate.outputs.seed == 'true'
         run: npm run qa:confidentiality
       - name: Hentikan Supabase lokal
-        if: always() && steps.gate.outputs.ready == 'true'
+        if: always() && steps.gate.outputs.migrations == 'true'
         run: supabase stop --no-backup
