@@ -6,8 +6,8 @@ Tabel ini bisa diteruskan langsung ke klinik. Isi kolom **Jawaban** dan **Tangga
 
 | No | Pertanyaan | Rekomendasi sementara | Dampak bila jawabannya berbeda | Jawaban | Tanggal |
 |---|---|---|---|---|---|
-| Q1 | Berapa harga resmi tiap layanan? | — | — | **Terjawab.** Terapi Rp225.000 per sesi, Evaluasi Rp275.000 per sesi, Konseling Rp300.000 per jam + Rp5.000 per menit. Admin bisa mengubahnya di Pengaturan. | 14 Des 2026 |
-| Q2 | Evaluasi di akhir paket: apakah ikut hitungan sesi paket atau sesi tambahan di luar paket? Apakah ditagih terpisah ke orang tua? Berapa menit? | Di luar hitungan paket, tidak ditagih terpisah, tetap dihitung jam kerja psikolog. Durasi mengikuti durasi standar layanan E. | Bila ikut paket, sisa sesi berkurang. Bila ditagih, Evaluasi menambah tagihan dan pendapatan. Cukup ubah tanda per layanan, tanpa ubah program. | | |
+| Q1 | Berapa harga resmi tiap layanan? | — | — | **Terjawab.** Terapi Rp225.000 per sesi, Evaluasi ditagih Rp275.000 per sesi di luar kuota terapi (D1), Konseling Rp300.000 per jam + Rp5.000 per menit. Admin bisa mengubahnya di Pengaturan. | 14 dan 16 Des 2026 |
+| Q2 | Berapa menit durasi standar Evaluasi dan setiap berapa sesi Evaluasi berkala dilakukan? | Durasi dan interval diatur admin setelah klinik menentukan angkanya. | Mengubah jadwal dan pengingat Evaluasi berkala. | **Sebagian diputuskan (D1).** Evaluasi ditagih Rp275.000 per sesi, di luar kuota terapi, dihitung jam kerja. Durasi dan frekuensi masih terbuka. | 16 Des 2026 |
 | Q3 | Bila klien berhenti di tengah paket dan sisa sesinya hangus, pendapatannya dicatat kapan: di bulan klien berhenti, atau mengikuti tanggal jadwal awal? Apakah terapis tetap dibayar untuk sesi hangus karena berhenti? | Dicatat di bulan klien berhenti. Terapis tidak dihitung jam kerjanya, kecuali admin mencatat Hangus per sesi. | Mengikuti jadwal awal membuat pendapatan tersebar ke beberapa bulan. Bila terapis dibayar, jam kerja dan dasar gaji bertambah. | | |
 | Q4 | Bila ada kesalahan di bulan yang sudah ditutup, bolehkah koreksinya muncul di laporan bulan berikutnya dengan catatan "koreksi bulan Januari"? | Ya. Bulan yang ditutup tidak dibuka lagi. Koreksi muncul sebagai adjustment di bulan berjalan. | Bila bulan lama boleh dibuka kembali, perlu izin khusus dan jejak audit pembukaan, dan laporan lama bisa berubah. | | |
 | Q5 | Bila admin sudah mencatat kelebihan waktu konseling sebagai overtime, apakah biayanya selalu ditagihkan, atau admin masih boleh membebaskannya? | Admin boleh membebaskan dengan melepas centang "Tagihkan tambahan". | Bila selalu ditagihkan, centang dihapus dan setiap overtime menambah tagihan. | | |
@@ -28,9 +28,9 @@ Asumsi ini sudah dipakai di aplikasi. Klinik cukup menjawab **setuju** atau menu
 | A2 | Terapis hanya bisa melapor untuk paket aktif yang masih punya sisa. Laporan yang belum diverifikasi ikut dihitung saat mengecek sisa. | Berlaku | Bila laporan menunggu tidak dihitung, kuota bisa terlampaui saat dua terapis mengirim bersamaan. | | |
 | A3 | Satu Izin atau Hutang hanya punya satu sesi pengganti. | Berlaku | Bila boleh lebih, satu Izin bisa menghasilkan beberapa Ganti dan aturan kuota perlu dirinci. | | |
 | A4 | Mengoreksi tanggal sesi terverifikasi harus tetap di bulan yang sama. Pindah bulan memakai adjustment. | Berlaku | Bila boleh pindah bulan, dua laporan bulanan berubah sekaligus. | | |
-| A5 | Saat paket dihentikan, sisa sesi menjadi Hangus, pendapatannya dicatat di bulan berhenti, dan tidak masuk jam kerja terapis. | Berlaku sampai Q3 dijawab | Lihat Q3. | | |
+| A5 | Saat paket dihentikan, sisa sesi menjadi Hangus, pendapatannya dicatat di bulan berhenti, dan tidak masuk jam kerja terapis. | **Pengecualian sementara yang menyimpang dari aturan umum Hangus = jam kerja**, khusus paket dihentikan, sampai Q3 dijawab | Lihat Q3. | | |
 | A6 | Overtime yang dikonfirmasi admin ditagihkan, tetapi admin masih boleh membebaskannya. | Berlaku sampai Q5 dijawab | Lihat Q5. | | |
-| A7 | Evaluasi tidak memakai kuota, tidak ditagih terpisah, tetapi dihitung jam kerja. | Berlaku sampai Q2 dijawab | Lihat Q2. | | |
+| A7 | Evaluasi tidak memakai kuota terapi, ditagih Rp275.000 per sesi, dan dihitung jam kerja. | **Diputuskan melalui D1** | Perubahan memengaruhi tagihan, pendapatan dan kuota. | Menggantikan asumsi Evaluasi gratis. Q2 tersisa durasi standar dan frekuensi berkala. | 16 Des 2026 |
 | A8 | Koreksi setelah closing muncul sebagai adjustment di bulan berjalan. Bulan yang ditutup tidak dibuka lagi. | Berlaku sampai Q4 dijawab | Lihat Q4. | | |
 | A9 | Finance melihat kalender absensi yang sama dengan admin, hanya baca, termasuk sesi menunggu. | Berlaku sampai Q8 dijawab | Lihat Q8. | | |
 | A10 | Tingkat kehadiran = (Hadir + Ganti) ÷ (Hadir + Ganti + Izin + Hutang + Hangus) dalam bulan itu. | Berlaku | Grafik kehadiran di Dashboard (Gelombang 2) berubah. | | |
@@ -44,6 +44,6 @@ Asumsi ini sudah dipakai di aplikasi. Klinik cukup menjawab **setuju** atau menu
 | No | Asumsi | Rekomendasi sementara | Dampak bila berubah | Jawaban | Tanggal |
 |---|---|---|---|---|---|
 | P1 | Terapis boleh melihat jadwal awal di mana dia ditunjuk sebagai terapis (tanggal, klien, durasi), tanpa nominal. | Berlaku | Bila tidak boleh, portal terapis tidak menampilkan jadwal sama sekali. | | |
-| P2 | Terapis mengirim Ganti, lalu admin wajib menautkannya ke Izin atau Hutang sebelum verifikasi. | Berlaku | Bila terapis memilih sendiri, portal perlu menampilkan daftar Izin/Hutang klien itu (tanpa nominal). | | |
+| P2 | Terapis mengirim Ganti tanpa tautan. Admin wajib menautkan ke Izin/Hutang sebelum verifikasi. | **Diputuskan melalui D2** | Mengubah alur portal dan pemeriksaan sebelum verifikasi. | Verifikasi Ganti tanpa tautan ditolak. | 16 Des 2026 |
 | P3 | Export Excel dan Google Sheets hanya untuk admin. Finance boleh membaca jam kerja dan Selisih Terapis. | Berlaku | Bila finance perlu export, tombol dan izinnya ditambahkan. | | |
 | P4 | Batas harian 120 menit ikut menghitung sesi yang masih menunggu, tetapi tidak menghitung sesi yang sudah dihapus. | Berlaku | Bila sesi menunggu tidak dihitung, dua kiriman bersamaan bisa melewati 120 menit. | | |

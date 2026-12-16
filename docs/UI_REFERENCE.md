@@ -12,30 +12,28 @@ Dokumen ini untuk chat Front-end. Aturan dan izin mengikuti [PHASE3_SPEC.md](PHA
 
 ## Admin: 5 menu
 
-```
-┌ BCDC Therapy & Psychology Attendance ─────────── [2027 ▾] [Januari ▾]  admin.uji ⎋ ┐
-│ 1. Dashboard │ 2. Klien & Paket │ 3. Absensi (Perlu verifikasi 4) │ 4. Keuangan │ 5. Pengaturan │
+```text
+BCDC | Tahun [2027] | Bulan [Januari] | admin.uji
+[Dashboard] [Klien & Paket] [Absensi] [Keuangan] [Pengaturan]
 ```
 
 ### 1. Dashboard
 
-```
-┌ Kas Masuk ─────┐┌ Pendapatan Diakui ┐┌ Piutang ───────┐┌ Diterima di Muka ┐
-│ Rp 6.200.000   ││ Rp 5.475.000      ││ Rp 1.150.000   ││ Rp 1.875.000      │
-└────────────────┘└───────────────────┘└────────────────┘└───────────────────┘
-[Gelombang 2] Tren tingkat kehadiran · Donat jam per layanan · Jam kerja terapis Weekday vs Sabtu
+```text
+[Kas Masuk] [Pendapatan Diakui] [Piutang] [Diterima di Muka]
+Klik angka untuk membuka transaksi penyusunnya.
+Gelombang 2: tren kehadiran, jam per layanan, Weekday/Sabtu.
 ```
 
 Klik KPI untuk membuka Keuangan dengan bulan yang sama.
 
 ### 2. Klien & Paket
 
-```
-[Cari klien / paket / telepon]  Status: (Aktif) (Belum lunas) (Selesai) (Semua)   [+ Tambah Paket]
-┌ Klien                         ┬ Paket                ┬ Tagihan efektif ┬ Terbayar   ┬ Status bayar ┬ Status paket ┬ Sisa ┐
-│ Adi Contoh · 0800-0000-0001   │ TW · 8 sesi · Jan 27 │ Rp 2.000.000    │ Rp 500.000 │ Cicilan      │ Aktif        │ 5/8  │
-│   daftar 4 Jan 2027           │ [+ Catat pembayaran] [Jadwal] [Hentikan] [Riwayat bayar ▾]                        │
-└───────────────────────────────┴──────────────────────┴─────────────────┴────────────┴──────────────┴──────────────┴──────┘
+```text
+[Cari nama / telepon / tanggal daftar / paket] [+ Tambah Paket]
+Klien       Paket       Tagihan       Terbayar    Bayar    Paket   Sisa
+Adi Contoh  TW 8 sesi   Rp2.000.000   Rp500.000   Cicilan  Aktif   5/8
+[Catat pembayaran] [Jadwal] [Hentikan] [Riwayat]
 ```
 
 - **+ Tambah Paket**: pilih klien lama (pencarian menampilkan nama, telepon, tanggal daftar) atau "+ Klien baru". Pilih layanan, maka satuan tagih tampil. Untuk `per_jam` atau `per_menit`, isi durasi per sesi. Registrasi dan total dihitung sistem dan hanya-baca.
@@ -45,14 +43,14 @@ Klik KPI untuk membuka Keuangan dengan bulan yang sama.
 
 ### 3. Absensi
 
-```
-[‹ Januari 2027 ›] [Cari klien atau paket] [Semua terapis ▾]     (Perlu dihubungkan ke paket 12) (Perlu verifikasi 4)
-┌ KLIEN & PAKET         ┬ BARIS        ┬──── Weekday (Januari 2027) ────┬─ Sabtu ─┬──────── Ringkasan ─────────┐
-│                       │              │ Sl Rb Km Jm │ Sn Sl Rb Km Jm │ 2  9 16 │ Hadir Izin Ganti Hutang Hangus Sisa │
-│ Adi Contoh  Sisa 5/8  │ Jadwal awal  │  ·  ●  ·  · │  ·  ·  ●  ·  · │ ·  ·  · │                            │
-│ TW · 8 sesi · Jan 27  ├──────────────┼─────────────┼────────────────┼─────────┤   3    0    0     0     0   5/8 │
-│ Terapis: A            │ Realisasi    │     H       │        H  ⧗    │         │                            │
-└───────────────────────┴──────────────┴─────────────┴────────────────┴─────────┴────────────────────────────┘
+```text
+[Januari 2027] [Cari klien/paket] [Terapis]
+[Perlu verifikasi (4)] [Perlu dihubungkan ke paket (12)]
+Klien/Paket | Baris       | Senin-Jumat | Sabtu | Ringkasan
+Adi / TW    | Jadwal awal | tanggal    | tanggal| H I G U X Sisa
+            | Realisasi   | H H H      |        | 3 0 0 0 0 5/8
+[Di luar kalender: sesi Minggu]
+[Total per terapis] [Total keseluruhan]
 ```
 
 - **Dua baris per paket**: *Jadwal awal* (pengingat, bukan kuota) dan *Realisasi*. Slot 1 dan 2 hanyalah tata letak dalam sel Realisasi. Bila lebih dari dua sesi, tampilkan "+n".
@@ -63,26 +61,24 @@ Klik KPI untuk membuka Keuangan dengan bulan yang sama.
 - **Panel Perlu dihubungkan ke paket (n)**: sesi lama tanpa paket, dengan pilihan paket yang cocok untuk klien dan layanan itu.
 - **Kolom Ringkasan** di kanan kalender: Hadir, Izin, Ganti, Hutang, Hangus, Sisa untuk bulan terpilih, **per terapis per klien**. Di bawah tabel ada baris **Total per terapis** dan **Total keseluruhan**. Sisa milik paket ("5/8") dan dijumlah sekali per paket. Setiap angka bisa diklik. Contoh lengkap ada di [S12](PHASE3_ACCEPTANCE.md#s12-ringkasan-absensi-per-terapis-per-klien).
 
-```
-Ringkasan per terapis (Januari 2027)
-Terapis  Klien   Hadir Izin Ganti Hutang Hangus  Sisa
-A        Dara      3    1    1     0      0      4/8
-A        Citra     2    0    0     0      0      6/12
+```text
+Terapis  Klien   Hadir Izin Ganti Hutang Hangus Sisa
+A        Dara       3    1    1     0      0    4/8
+A        Citra      2    0    0     0      0    6/12
 Total A            5    1    1     0      0
-B        Bima      4    0    0     1      1      3/8
-B        Citra     3    0    0     0      1      6/12
+B        Bima       4    0    0     1      1    3/8
+B        Citra      3    0    0     0      1    6/12
 Total B            7    0    0     1      2
-Total             12    1    1     1      2      13
+Total             12    1    1     1      2    13
 ```
 
 ### 4. Keuangan
 
-```
-[4 KPI seperti Dashboard]                                [Closing Januari] [+ Adjustment] [Export XLSX · Gel. 2]
-┌ Klien ▸           ┬ Kas Masuk ┬ Pendapatan Diakui ┬ Piutang ┬ Diterima di Muka ┐
-│ ▾ Adi Contoh      │ 500.000   │ 875.000           │ 375.000 │ 0                │
-│    └ TW · 8 sesi  │ 500.000   │ 875.000           │ 375.000 │ 0   [rincian kumulatif ▸] │
-└───────────────────┴───────────┴───────────────────┴─────────┴──────────────────┘
+```text
+[4 KPI] [Closing bulan] [+ Adjustment]
+Klien/Paket | Kas     | Diakui  | Piutang | Diterima di Muka
+Adi / TW    | 500.000 | 875.000 | 375.000 | 0
+[Buka buku besar] [Rincian kumulatif]
 ```
 
 - Buku besar per klien, bisa dibuka per paket. Rincian kumulatif memuat registrasi, sesi, overtime, pembayaran, void, dan adjustment.
@@ -101,19 +97,19 @@ Sub-tab:
 
 ## Terapis: 3 menu
 
-```
-┌ BCDC · Portal Terapis ──────────────────────── terapis.a  🔔2  ⎋ ┐
-│ Input Sesi │ Sesi Saya │ Notifikasi (2) │
+```text
+Portal Terapis | terapis.a
+[Input Sesi] [Sesi Saya] [Notifikasi (2)]
 ```
 
 **Input Sesi**
 
-```
-Klien     [Adi Contoh · 0800-…0001 ▾]
-Paket     [TW · 8 sesi · Sisa 5/8 · standar 60 menit · per sesi ▾]
-Tanggal   [13/01/2027]     Kode (•) Hadir  ( ) Ganti
-Durasi aktual [60] menit   (Konseling saja) Kelebihan [15] menit
-                                   [Kirim]
+```text
+Klien [Adi Contoh] Paket [TW | Sisa 5/8 | Standar 60 menit]
+Tanggal [13/01/2027] Kode [Hadir / Ganti]
+Durasi aktual [60] menit | Kelebihan konseling [15] menit
+Ganti: admin menghubungkan ke Izin/Hutang sebelum verifikasi.
+[Kirim]
 ```
 
 Tidak ada tarif, harga, tagihan, atau rupiah. Penolakan kuota atau batas harian memakai pesan umum.
@@ -122,9 +118,26 @@ Tidak ada tarif, harga, tagihan, atau rupiah. Penolakan kuota atau batas harian 
 
 **Notifikasi**: daftar "Sesi 20 Jan dikoreksi: durasi 60 → 45 menit" dan "Sesi 20 Jan diverifikasi", tombol Tandai dibaca dan Tandai semua.
 
+### Detail pemeriksaan Ganti dan Evaluasi
+
+Ganti yang belum tertaut menampilkan status **Perlu tautan Izin/Hutang**. Admin memilih sumber yang memenuhi syarat di detail sesi. Tombol Verifikasi aktif setelah tautan valid, dan server tetap menolak verifikasi tanpa tautan. Portal terapis cukup menyediakan pilihan kode Ganti.
+
+Evaluasi menampilkan harga Rp275.000 per sesi pada layar admin dan finance, memakai kuota terapi nol dan menambah jam kerja aktual. Portal terapis menampilkan layanan serta durasinya. Durasi standar dan frekuensi berkala menunggu Q2. Pada konfirmasi penghentian paket, jelaskan pengecualian sementara A5 atas jam kerja Hangus sampai Q3 dijawab.
+
 ## Finance
 
 Menu: **Dashboard**, **Klien & Paket** (baca + Catat pembayaran + Void), **Absensi** (baca), **Keuangan** (baca buku besar). Absensi sama dengan admin, termasuk tanda Menunggu (A9), tetapi tanpa panel Perlu verifikasi, Perlu dihubungkan, dan tanpa tombol di modal sel. Tombol Closing, Adjustment, Tambah Paket, dan menu Pengaturan tidak tampil.
+
+Sketsa per halaman finance mengikuti susunan berikut.
+
+```text
+Dashboard     [Kas] [Diakui] [Piutang] [Diterima di Muka]
+Klien & Paket [Cari klien] [Detail paket] [Catat pembayaran] [Void]
+Absensi       [Bulan] [Terapis] [Kalender dua baris] [Ringkasan]
+Keuangan      [Bulan] [Buku besar klien] [Rincian paket]
+```
+
+Pada Ringkasan, sesi menunggu tidak mengurangi Sisa akhir bulan. Pada Input Sesi, kapasitas yang dapat dikirim memperhitungkan sesi menunggu sesuai A2.
 
 ## Warna kode yang disarankan
 
