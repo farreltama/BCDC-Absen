@@ -86,20 +86,18 @@ function add(target: Counts, row: Counts) {
   for (const code of codes) target[code] += row[code];
 }
 
-/** Total per terapis dan keseluruhan. Sisa milik paket, jadi tidak dijumlahkan per terapis. */
+/** Total per terapis dan keseluruhan untuk baris yang tampil. Kuota dan sisa memakai total server. */
 export function summaryTotals(rows: AttendanceSummaryRow[]) {
   const therapists = new Map<string, { id: string; name: string; rows: AttendanceSummaryRow[]; total: Counts }>();
   const total = zero();
-  const remaining = new Map<string, number>();
   for (const row of rows) {
     let group = therapists.get(row.therapist_id);
     if (!group) therapists.set(row.therapist_id, (group = { id: row.therapist_id, name: row.therapist_name, rows: [], total: zero() }));
     group.rows.push(row);
     add(group.total, row);
     add(total, row);
-    remaining.set(row.package_id, row.remaining);
   }
-  return { therapists: [...therapists.values()], total, remaining: [...remaining.values()].reduce((a, b) => a + b, 0) };
+  return { therapists: [...therapists.values()], total };
 }
 
 export function packageCounts(rows: AttendanceSummaryRow[], packageId: string): Counts {
@@ -124,11 +122,9 @@ export function replaceable(sessions: TherapistSession[], clientId: string, ownI
   );
 }
 
-/** Paket yang boleh dipilih untuk sesi baru. Evaluasi tidak memakai kuota (D1), jadi paket habis/selesai tetap boleh. */
-export function packagesForSession<T extends TherapistPackage>(packages: T[], clientId: string, evaluation: boolean): T[] {
-  return packages.filter(
-    (p) => p.client_id === clientId && (evaluation ? p.status !== 'dihentikan' : p.status === 'aktif' && p.remaining_quota > 0),
-  );
+/** Paket yang boleh dipilih untuk sesi baru. Evaluasi dibeli sebagai paket sendiri. */
+export function packagesForSession<T extends TherapistPackage>(packages: T[], clientId: string): T[] {
+  return packages.filter((p) => p.client_id === clientId && p.status === 'aktif' && p.remaining_quota > 0);
 }
 
 /** Perubahan sebelum → sesudah pada payload notifikasi ({ before, after } berisi baris sesi). */

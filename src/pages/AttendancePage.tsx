@@ -3,7 +3,7 @@ import { dataService } from '../services/dataService';
 import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
 import { Modal } from '../components/Modal';
 import { ScheduleEditor } from '../components/ScheduleEditor';
-import { EvaluationForm, LinkPackageForm, SessionCard, SessionForm, type SessionContext } from '../components/Sessions';
+import { LinkPackageForm, SessionCard, SessionForm, type SessionContext } from '../components/Sessions';
 import type { TherapistPackage, TherapistSession } from '../types/domain';
 import {
   cellsByPackage,
@@ -24,8 +24,7 @@ export type AttendanceView = 'kalender' | 'verifikasi' | 'hubungkan';
 type Detail =
   | { kind: 'cell'; pkg: TherapistPackage; date: string }
   | { kind: 'list'; title: string; ids: string[] }
-  | { kind: 'schedule'; pkg: TherapistPackage }
-  | { kind: 'evaluation' };
+  | { kind: 'schedule'; pkg: TherapistPackage };
 
 /** Kalender per paket (R15). readOnly: finance, tanpa panel verifikasi dan tanpa tombol aksi. */
 export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOnly?: boolean; view?: AttendanceView }) {
@@ -81,7 +80,7 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
     )
     .sort((a, b) => clientName(a.client_id).localeCompare(clientName(b.client_id), 'id'));
   const shownIds = new Set(packages.map((p) => p.id));
-  const rows = attendance.summary.rows.filter((r) => shownIds.has(r.package_id) && (!therapist || r.therapist_id === therapist));
+  const rows = attendance.summary.rows.filter((r) => (r.package_id ? shownIds.has(r.package_id) : !needle || r.client_name.toLowerCase().includes(needle)) && (!therapist || r.therapist_id === therapist));
   const totals = summaryTotals(rows);
   const outside = [
     ...attendance.sessions.filter((s) => weekdayOf(s.service_date) === 0).map((s) => `${clientName(s.client_id)} · ${formatDateId(s.service_date)} (sesi)`),
@@ -153,11 +152,6 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
             ))}
             <span>⧗ garis putus-putus = menunggu verifikasi</span>
           </p>
-          {!readOnly && !closed && (
-            <button type="button" className="primary" onClick={() => setDetail({ kind: 'evaluation' })}>
-              Catat Evaluasi
-            </button>
-          )}
           {packages.length === 0 ? (
             <NoRows />
           ) : (
@@ -222,7 +216,7 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                                 })
                               }
                             >
-                              {remaining}/{p.quota}
+                              {services.find((x) => x.id === p.service_type_id)?.consumes_quota === false ? '–' : `${remaining}/${p.quota}`}
                             </button>
                           </td>
                         </tr>
@@ -268,6 +262,10 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
               ))}
             </section>
           )}
+          <p role="status">
+            Seluruh klinik bulan ini: kuota {attendance.summary.totals.quota} · sisa {attendance.summary.totals.remaining} · hangus karena
+            berhenti {attendance.summary.totals.forfeited}
+          </p>
           {rows.length > 0 && (
             <section className="clinic-panel">
               <header>
@@ -289,7 +287,7 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                     {totals.therapists.map((group) => (
                       <Fragment key={group.id}>
                         {group.rows.map((r) => (
-                          <tr key={r.package_id}>
+                          <tr key={`${r.package_id}/${r.client_id}`}>
                             <td>{r.therapist_name}</td>
                             <td>{r.client_name}</td>
                             {codes.map((c) => (
@@ -297,7 +295,7 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                                 {count(r[c], `${r.therapist_name} · ${r.client_name} · ${codeLabels[c]}`, verifiedIds((s) => s.package_id === r.package_id && s.therapist_id === r.therapist_id && s.attendance_code === c))}
                               </td>
                             ))}
-                            <td>{r.remaining}/{r.quota}</td>
+                            <td>{r.quota ? `${r.remaining}/${r.quota}` : '–'}</td>
                           </tr>
                         ))}
                         <tr className="font-semibold">
@@ -314,7 +312,7 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                       {codes.map((c) => (
                         <td key={c}>{totals.total[c]}</td>
                       ))}
-                      <td>{totals.remaining}</td>
+                      <td />
                     </tr>
                   </tbody>
                 </table>
@@ -357,17 +355,6 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
             .map((s) => (
               <SessionCard key={s.id} session={s} context={{ ...context, readOnly: true }} showClient />
             ))}
-        </Modal>
-      )}
-      {detail?.kind === 'evaluation' && (
-        <Modal title="Catat Evaluasi" onClose={() => setDetail(null)}>
-          <EvaluationForm
-            context={context}
-            done={() => {
-              setDetail(null);
-              reload();
-            }}
-          />
         </Modal>
       )}
       {detail?.kind === 'schedule' && (

@@ -31,10 +31,9 @@ describe('kalender', () => {
     expect(cell('a', '2027-01-05').sessions).toEqual([]);
   });
 
-  it('Evaluasi boleh memakai paket habis atau selesai, bukan yang dihentikan', () => {
-    const list = [pkg('aktif', '2027-01-01', 3), pkg('habis', '2027-01-01', 0), pkg('selesai', '2027-01-01', 0, 'selesai'), pkg('stop', '2027-01-01', 2, 'dihentikan')].map((p) => ({ ...p, client_id: 'c' }));
-    expect(packagesForSession(list, 'c', false).map((p) => p.id)).toEqual(['aktif']);
-    expect(packagesForSession(list, 'c', true).map((p) => p.id)).toEqual(['aktif', 'habis', 'selesai']);
+  it('sesi baru hanya untuk paket aktif yang masih bersisa', () => {
+    const list = [pkg('aktif', '2027-01-01', 3), pkg('habis', '2027-01-01', 0), pkg('stop', '2027-01-01', 2, 'dihentikan')].map((p) => ({ ...p, client_id: 'c' }));
+    expect(packagesForSession(list, 'c').map((p) => p.id)).toEqual(['aktif']);
   });
 
   it('notifikasi menampilkan perubahan sebelum → sesudah', () => {
@@ -43,12 +42,11 @@ describe('kalender', () => {
     expect(sessionChanges({}, String)).toEqual([]);
   });
 
-  it('total ringkasan per terapis, sisa dihitung sekali per paket', () => {
+  it('total ringkasan per terapis', () => {
     const rows = [row('A', 'p1', 3, 4), row('B', 'p1', 2, 4), row('B', 'p2', 1, 3)];
     const result = summaryTotals(rows);
     expect(result.total.hadir).toBe(6);
     expect(result.therapists.find((t) => t.id === 'B')?.total.hangus).toBe(2);
-    expect(result.remaining).toBe(7);
     expect(packageCounts(rows, 'p1').hadir).toBe(5);
   });
 
