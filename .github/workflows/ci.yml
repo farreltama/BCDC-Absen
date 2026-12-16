@@ -19,3 +19,58 @@ jobs:
       - run: npm run check:fixture
       - run: npm test
       - run: npm run build
+
+  # Uji kerahasiaan nominal terhadap Supabase LOKAL (Docker di runner GitHub).
+  # Tidak memakai kredensial hosted. Langkah berjalan hanya setelah migrasi 0004 ada.
+  confidentiality-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Cek migrasi 0004
+        id: gate
+        run: |
+          if ls supabase/migrations/0004_*.sql >/dev/null 2>&1; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Migrasi 0004 belum ada. Job dilewati." ; echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.ready == 'true'
+        run: npm ci
+      - if: steps.gate.outputs.ready == 'true'
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.x
+      - name: Jalankan Supabase lokal (migrasi + seed)
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          supabase start
+          supabase db reset --local
+      - name: Ambil kunci lokal dan buat akun uji
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          eval "$(supabase status -o env | sed -E 's/^([A-Z_]+)=(.*)$/export \1="\2"/')"
+          echo "QA_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "QA_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          # Akun uji sementara hanya untuk runner ini. Kata sandi dibuat acak per run.
+          PASS="$(openssl rand -base64 24)"
+          echo "::add-mask::$PASS"
+          for EMAIL in terapis.a@uji.local terapis.b@uji.local; do
+            curl -sS -o /dev/null -w "%{http_code} $EMAIL\n" -X POST "$API_URL/auth/v1/admin/users" \
+              -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+              -H "Content-Type: application/json" \
+              --data "{\"email\":\"$EMAIL\",\"password\":\"$PASS\",\"email_confirm\":true}"
+          done
+          echo "QA_THERAPIST_EMAIL=terapis.a@uji.local" >> "$GITHUB_ENV"
+          echo "QA_THERAPIST_PASSWORD=$PASS" >> "$GITHUB_ENV"
+      - name: Uji kerahasiaan nominal (lokal)
+        if: steps.gate.outputs.ready == 'true'
+        run: npm run qa:confidentiality
+      - name: Hentikan Supabase lokal
+        if: always() && steps.gate.outputs.ready == 'true'
+        run: supabase stop --no-backup

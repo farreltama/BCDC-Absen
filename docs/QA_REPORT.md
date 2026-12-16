@@ -1,117 +1,97 @@
 # Laporan QA Fase 3
 
-Acuan: `docs/PHASE3_SPEC.md` (`fase3/spec`, disetujui 14 Des 2026). Aturan R1–R16 dan asumsi A1–A14 ada di spesifikasi. Dokumen ini hanya mencatat cara uji dan hasilnya. Hasil dicatat `[x]` dengan bukti (ID sesi, tangkapan layar, atau respons API). Kolom bukti tidak boleh kosong saat status lulus.
-
-Kolom "390" berarti lebar 390 px (ponsel). Setiap item diuji di kedua lebar, kecuali ditulis lain.
+Acuan utama: `docs/PHASE3_ACCEPTANCE.md` (skenario S1–S15, `fase3/product`). Aturan dan keputusan: `docs/PHASE3_SPEC.md` (R1–R16, A1–A14) dan `docs/PHASE3_DECISIONS.md`. Dokumen ini mencatat cara uji dan hasilnya. Hasil ditandai `[x]` hanya dengan bukti (ID sesi, tangkapan layar, atau respons API). Kolom "390" berarti lebar 390 px.
 
 ## 1. Status lingkungan
 
 | Item | Status | Catatan |
 |---|---|---|
 | Repo GitHub `farreltama/BCDC-Absen` | Privat | Sejak 14 Des 2026 |
-| Cabang `integrasi-fase3` | Dibuat dari `integrasi-fase2` (`0b40f0f`) | Belum ada merge Fase 3 |
+| Cabang `integrasi-fase3` | Dibuat dari `integrasi-fase2` (`0b40f0f`). Berisi `fase3/product` (merge) | Belum di-push. Push hanya setelah semua merge lulus |
 | `integrasi-fase2` dan `demo-fase2` | Dibekukan (A1) | Jangan diubah |
-| Proyek Supabase hosted | Ada: `agnpumpzrxvcgbabafrq` | Migrasi 0001–0003 belum terverifikasi di sana |
-| Pengaturan Auth hosted | `disable_signup=false` (dicek 8 Des) | Harus dimatikan sebelum QA. Lihat bagian 4 |
-| Vercel CLI | Logout di mesin ini | Login dengan token lewat `request_secret`, hanya saat Tahap B |
-| Env Vercel Preview | Hanya `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` untuk `integrasi-fase2` | Untuk `integrasi-fase3` belum diisi |
+| Proyek Supabase hosted `agnpumpzrxvcgbabafrq` | Tidak bisa dijangkau (DNS tidak ditemukan, 16 Des) | Milik demo Fase 2 (A1). Jangan pernah dipakai untuk 0004 |
+| Proyek Supabase Fase 3 | Belum ada | Perlu proyek terpisah. Tanyakan user lewat Main sebelum Tahap B |
+| Vercel Preview | Butuh login | Env Preview Fase 3 belum diisi |
 | Env Vercel Production | Belum diisi | Menunggu perintah eksplisit user |
-| Node (CI dan Vercel) | CI Node 22. Versi Vercel belum diverifikasi | Verifikasi saat CLI login |
-| Validasi env sebelum build | `scripts/check-env.mjs` di `vercel.json` | Preview dan Production gagal bila env kosong atau salah format |
-| Fixture penagihan | `tests/fixtures/billing-golden.json` belum ada di cabang mana pun | `npm run check:fixture` melewatinya sampai di-merge |
+| Validasi env sebelum build | `scripts/check-env.mjs` via `vercel.json` | Preview dan Production gagal bila env kosong atau salah format |
+| Berkas lokal worktree | `.agents/`, `skills-lock.json`, `supabase/.temp/` dikecualikan lewat `.git/info/exclude` | Tidak masuk commit. `.gitignore` repo tidak diubah |
 
 ## 2. Pemeriksaan otomatis
 
-| Pemeriksaan | Perintah | Kapan |
-|---|---|---|
-| Typecheck | `npm run typecheck` | Setiap push dan PR (CI) |
-| Fixture penagihan | `npm run check:fixture` | CI. Ganti ke `check:fixture:required` setelah merge Database dan Back-end |
-| Tes unit dan database | `npm test` | CI |
-| Build | `npm run build` | CI dan sebelum melapor |
-| Kerahasiaan terapis, anon, profil nonaktif | `npm run qa:confidentiality` | Manual, terhadap Supabase hosted uji |
+| Pemeriksaan | Perintah | Di mana | Keterangan |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | CI job `check` | Setiap push dan PR |
+| Fixture penagihan | `npm run check:fixture` | CI job `check` | Melewati bila fixture belum ada. Ganti ke `check:fixture:required` setelah `tests/fixtures/billing-golden.json` masuk dari Back-end |
+| Tes unit dan database | `npm test` | CI job `check` | |
+| Build | `npm run build` | CI job `check` | |
+| Kerahasiaan nominal, Supabase lokal | `npm run qa:confidentiality` | CI job `confidentiality-local` | Hanya berjalan setelah `supabase/migrations/0004_*.sql` ada. Tidak memakai kredensial hosted |
+| Kerahasiaan nominal, hosted | `npm run qa:confidentiality` dengan `QA_*` | Manual | Hanya untuk proyek Fase 3 yang sudah disetujui user |
 
-Skrip kerahasiaan memerlukan variabel `QA_*`. Isinya diberikan lewat form privat, tidak lewat chat. Skrip ini hanya GET. RPC dicatat untuk ditinjau manual karena argumennya tidak diketahui dan sebagian bisa mengubah data.
+Catatan job lokal: job membuat akun terapis sementara dengan kata sandi acak per run lewat Admin API lokal. Profil dan penugasan terapis harus datang dari seed. Ini belum diuji karena Docker tidak tersedia di mesin lokal. Hasil pertama di GitHub Actions harus dicek.
 
-## 3. Checklist per peran
+Skrip kerahasiaan hanya memakai GET. RPC didaftarkan untuk ditinjau manual, tidak dipanggil.
 
-### 3.1 Admin
+## 3. Checklist per skenario
 
-| # | Skenario | Aturan | Desktop | 390 | Bukti |
-|---|---|---|---|---|---|
-| A-1 | Membuat klien dan mengisi jadwal awal | R2, R4 | [ ] | [ ] | |
-| A-2 | Membuat paket: layanan, jumlah sesi, tarif terkunci | R3 | [ ] | [ ] | |
-| A-3 | Mengubah tarif layanan. Paket lama tetap pada tarif lamanya | R1, R3 | [ ] | [ ] | |
-| A-4 | Tarif Evaluasi Rp275.000 per sesi | R14 | [ ] | [ ] | |
-| A-5 | Mencatat pembayaran (DP, cicilan, pelunasan), satu transfer dibagi ke beberapa paket | R9 | [ ] | [ ] | |
-| A-6 | Status pembayaran dihitung otomatis: Belum Bayar, Cicilan, Lunas | R9 | [ ] | [ ] | |
-| A-7 | Overtime muncul untuk konseling psikolog saja, dan tagihannya bisa dilepas centang | R8, A6 | [ ] | [ ] | |
-| A-8 | Koreksi sesi lalu verifikasi. Versi `updated_at` yang kedaluwarsa ditolak | R13 | [ ] | [ ] | |
-| A-9 | Closing bulan: laporan terkunci, koreksi ditolak | R13 | [ ] | [ ] | |
-| A-10 | Akrual lintas bulan: Kas Masuk, Pendapatan Diakui, Piutang, Diterima di Muka | R10 | [ ] | [ ] | |
-| A-11 | Dashboard dan Keuangan menampilkan angka yang sama dengan rincian | R15, R16 | [ ] | [ ] | |
-| A-12 | Data Fase 2 tanpa paket muncul di "Perlu dihubungkan ke paket" | A14 | [ ] | [ ] | |
-| A-13 | Tingkat kehadiran memakai rumus A10 | A10, R15 | [ ] | [ ] | |
-| A-14 | Membuat akun dan reset sandi lewat Edge Function `admin-users` | Fase 2, D6 | [ ] | [ ] | |
+Setiap skenario di `PHASE3_ACCEPTANCE.md` diuji di desktop dan 390 px. Kolom "Bukti" wajib diisi saat lulus.
 
-### 3.2 Finance
-
-| # | Skenario | Aturan | Desktop | 390 | Bukti |
-|---|---|---|---|---|---|
-| F-1 | Membuka Keuangan dan melihat semua angka akrual | R10 | [ ] | [ ] | |
-| F-2 | Mencatat pembayaran sesuai hak akses finance | R9, R12 | [ ] | [ ] | |
-| F-3 | Tidak bisa mengubah verifikasi sesi atau tarif | R12, R13 | [ ] | [ ] | |
-| F-4 | Tidak bisa membuka closing bulan yang sudah terkunci | R13 | [ ] | [ ] | |
-
-### 3.3 Terapis A dan B
-
-| # | Skenario | Aturan | Desktop | 390 | Bukti |
-|---|---|---|---|---|---|
-| T-1 | Mencatat sesi hadir dan ganti. Status langsung menunggu verifikasi | R5 | [ ] | [ ] | |
-| T-2 | Mencatat izin, hangus, dan hutang. Terapis tidak bisa mengirimnya sendiri | R5, Fase 2 C5 | [ ] | [ ] | |
-| T-3 | Batas harian: 2 jam, satu jenis layanan, per klien per hari | R6 | [ ] | [ ] | |
-| T-4 | Tiga durasi sesuai R7 | R7 | [ ] | [ ] | |
-| T-5 | Hanya menginput menit kelebihan. Rupiah tidak tampil | R11, R12, Aturan 13 | [ ] | [ ] | |
-| T-6 | Jam kerja dan Selisih Terapis hanya tampil untuk dirinya sendiri | R11 | [ ] | [ ] | |
-| T-7 | Tidak melihat data terapis lain (isolasi A/B) | R12 | [ ] | [ ] | |
-| T-8 | Tidak melihat nominal pada tabel, view, RPC, atau notifikasi | R12 | [ ] | [ ] | |
-
-### 3.4 Akses negatif dan kerahasiaan
-
-| # | Skenario | Cara uji | Hasil | Bukti |
+| Skenario | Peran utama | Desktop | 390 | Bukti |
 |---|---|---|---|---|
-| N-1 | Anon tidak membaca tabel apa pun | `qa:confidentiality`, bagian anon | [ ] | |
-| N-2 | Profil nonaktif tidak membaca data | `qa:confidentiality` dengan `QA_INACTIVE_*` | [ ] | |
-| N-3 | Terapis tidak menemukan nominal di seluruh tabel dan view | `qa:confidentiality`, bagian terapis | [ ] | |
-| N-4 | RPC terapis tidak mengembalikan nominal | Tinjau manual daftar RPC dari skrip | [ ] | |
-| N-5 | Notifikasi terapis tidak memuat nominal | Login terapis, buka halaman notifikasi | [ ] | |
-| N-6 | Signup publik ditolak | Permintaan `POST /auth/v1/signup` tanpa token | [ ] | |
+| S1. Klien baru, lunas, bayar sebagian, paket kedua (registrasi hanya sekali) | Admin, Finance | [ ] | [ ] | |
+| S2. Hutang tanpa hitung ganda (kuota tidak bertambah) | Admin, Terapis | [ ] | [ ] | |
+| S3. Izin dengan pengganti di bulan berikutnya | Admin, Terapis | [ ] | [ ] | |
+| S4. Paket habis dan paket tambahan (ditolak bila kuota 0) | Terapis, Admin | [ ] | [ ] | |
+| S5. Klien berhenti di tengah paket (sisa Hangus, A5) | Admin | [ ] | [ ] | |
+| S6. Batas harian 2 jam, satu jenis layanan | Terapis | [ ] | [ ] | |
+| S7. Pembayaran terbagi ke beberapa paket | Finance | [ ] | [ ] | |
+| S8. Konseling per jam dan overtime (hanya konseling psikolog) | Admin, Terapis | [ ] | [ ] | |
+| S9. Closing dan adjustment; finance atau terapis ditolak | Admin | [ ] | [ ] | |
+| S10. Terapis tidak melihat nominal (layar dan teks) | Terapis | [ ] | [ ] | |
+| S11. Finance hanya-baca di absensi | Finance | [ ] | [ ] | |
+| S12. Ringkasan absensi per terapis per klien | Admin | [ ] | [ ] | |
+| S13. Selisih Terapis tersimpan sejak Gelombang 1 | Admin | [ ] | [ ] | |
+| S14. Edit, hapus, dan jadwal awal (jadwal ke-9 ditolak) | Admin, Terapis | [ ] | [ ] | |
+| S15. Data Fase 2 tanpa paket muncul di "Perlu dihubungkan ke paket" | Admin | [ ] | [ ] | |
+
+### 3.1 Keputusan yang wajib diuji tambahan
+
+| # | Pemeriksaan | Aturan | Desktop | 390 | Bukti |
+|---|---|---|---|---|---|
+| D1 | Evaluasi (kode E) ditagih Rp275.000 per sesi, tanpa kuota paket | R14, Keputusan D1 | [ ] | [ ] | |
+| D2 | Ganti yang belum ditautkan ke Izin atau Hutang tidak bisa diverifikasi. Pesan `GANTI_NOT_LINKED` | Keputusan D2, P2, A3 | [ ] | [ ] | |
+| R12 | Terapis resign atau nonaktif diblokir di database, bukan hanya di UI. Sesi lamanya tetap ada di laporan | R12 | [ ] | [ ] | |
+
+Konflik yang belum diselesaikan: `PHASE3_SPEC.md` (A7 dan Q2) dan `PHASE3_DECISIONS.md` masih menulis Evaluasi "tidak ditagih terpisah". Keputusan D1 membalik itu. Teks dokumen perlu diperbarui oleh Product sebelum D1 dinyatakan lulus. Kolom "ditagih" di tanda per layanan dipakai untuk mengatur ini tanpa mengubah kode.
+
+### 3.2 Akses dan kerahasiaan
+
+| # | Skenario | Cara uji | Desktop | 390 | Bukti |
+|---|---|---|---|---|---|
+| N-1 | Anon tidak membaca tabel apa pun | `qa:confidentiality`, bagian anon | [ ] | [ ] | |
+| N-2 | Profil nonaktif tidak membaca data | `qa:confidentiality` dengan `QA_INACTIVE_*` | [ ] | [ ] | |
+| N-3 | Terapis tidak menemukan nominal di tabel, view, RPC, atau notifikasi | `qa:confidentiality`, bagian terapis | [ ] | [ ] | |
+| N-4 | RPC terapis tidak mengembalikan nominal | Tinjau manual daftar RPC dari skrip | [ ] | [ ] | |
+| N-5 | Notifikasi terapis tidak memuat nominal | Login terapis, buka notifikasi | [ ] | [ ] | |
+| N-6 | Signup publik ditolak | `POST /auth/v1/signup` tanpa token | [ ] | [ ] | |
+| N-7 | Finance tidak bisa verifikasi sesi | Login finance, cari tombol verifikasi | [ ] | [ ] | |
 
 ## 4. Prosedur migrasi ke Supabase hosted
 
-Aturan dasar: migrasi maju saja. 0003 tidak diedit. Migrasi baru ditulis sebagai `0004` dan seterusnya.
+Migrasi maju saja. 0003 tidak diedit. Migrasi Fase 3 ditulis sebagai `0004` dan seterusnya oleh chat Database.
 
-**Langkah 0: pastikan versi 0003 yang benar.** Cabang yang diterapkan harus sudah berisi perbaikan backfill (commit `65ddcdd` atau yang lebih baru di `fase2/database`). Jika `integrasi-fase2` belum berisi commit itu, berhenti dan merge dulu.
+**Aturan A1:** proyek `agnpumpzrxvcgbabafrq` tidak boleh menerima 0004. Ia milik demo Fase 2.
 
-**Langkah 1: cek status hosted.** Jalankan `supabase/tests/phase3_preflight.sql` (read-only, dari cabang Database). Catat versi migrasi yang sudah ada.
+1. Pastikan `integrasi-fase3` sudah berisi merge `fase3/database` dan 0003 versi perbaikan (`65ddcdd` atau lebih baru).
+2. Jalankan preflight read-only dari cabang Database. Nama berkas belum dikonfirmasi (`phase3_preflight.sql` atau `phase2_preflight.sql`).
+3. Ambil backup sebelum apa pun. Folder backup di Disk D.
+4. Terapkan migrasi yang belum tercatat. Jangan pakai `--include-all` tanpa meninjau daftarnya.
+5. Jalankan `permissions.sql` (sudah aman dijalankan berulang) dan seed.
+6. Verifikasi pascamigrasi: bandingkan jumlah baris dengan backup, lalu jalankan `qa:confidentiality`.
 
-**Langkah 2: jika 0003 versi lama sudah pernah diterapkan**, jangan jalankan ulang seluruh 0003. Ambil backup dulu, lalu ikuti bagian khusus di `supabase/README.md`. Timestamp asli memerlukan backup.
-
-**Langkah 3: backup.** Ambil snapshot database sebelum migrasi apa pun:
-
-```
-supabase db dump --linked -f <folder-backup-di-D>/pre-0004.sql
-```
-
-Folder backup harus di Disk D. Password database diminta lewat form privat.
-
-**Langkah 4: terapkan migrasi berurutan.** `supabase db push --linked`, hanya migrasi yang belum tercatat. Jangan pakai `--include-all` tanpa meninjau daftarnya.
-
-**Langkah 5: jalankan `permissions.sql`.** Skrip sudah menghitung ID fixture dan bulan secara eksplisit, sehingga aman dijalankan lebih dari sekali.
-
-**Langkah 6: verifikasi pascamigrasi.** Jalankan `phase3_preflight.sql` lagi dan bandingkan jumlah baris tabel utama dengan snapshot. Lalu jalankan `npm run qa:confidentiality`.
-
-**Pembatalan (rollback).** Karena migrasi maju saja, pembatalan dilakukan dengan memulihkan backup ke proyek baru atau dengan migrasi korektif. Migrasi yang sudah diterapkan tidak diubah atau dihapus dari riwayat.
+Pembatalan: karena maju saja, pemulihan dilakukan dari backup ke proyek baru atau dengan migrasi korektif. Migrasi yang sudah diterapkan tidak dihapus dari riwayat.
 
 ## 5. Hasil
 
-Belum ada uji yang dijalankan terhadap Preview atau Supabase hosted untuk Fase 3. Hasil `npm test`, `npm run build`, dan `npm run check:fixture` dicatat di laporan serah terima chat Run.
+- Belum ada uji terhadap Supabase hosted atau Preview untuk Fase 3.
+- Hasil lokal dicatat di laporan serah terima chat Run, Deploy & QA, bukan di sini.
+- Tahap B menunggu SHA dari Database, Back-end, dan Front-end.
