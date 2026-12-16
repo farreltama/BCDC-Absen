@@ -14,12 +14,12 @@ describe('navigasi per peran (R16)', () => {
   });
 
   it('menerima hash sah, termasuk tab', () => {
-    expect(parseHash('admin', '#/admin/keuangan/spp')).toEqual({ page: 'keuangan', tab: 'spp' });
-    expect(formatRoute('admin', { page: 'keuangan', tab: 'spp' })).toBe('#/admin/keuangan/spp');
+    expect(parseHash('admin', '#/admin/keuangan/pembayaran')).toEqual({ page: 'keuangan', tab: 'pembayaran' });
+    expect(formatRoute('admin', { page: 'keuangan', tab: 'pembayaran' })).toBe('#/admin/keuangan/pembayaran');
   });
 
   it('tab tidak dikenal jatuh ke tab pertama, halaman tidak dikenal ke halaman awal', () => {
-    expect(parseHash('admin', '#/admin/keuangan/xyz')).toEqual({ page: 'keuangan', tab: 'pendapatan' });
+    expect(parseHash('admin', '#/admin/keuangan/xyz')).toEqual({ page: 'keuangan', tab: 'laporan' });
     expect(parseHash('admin', '#/admin/tidakada')).toEqual({ page: 'dashboard' });
     expect(parseHash('admin', '')).toEqual({ page: 'dashboard' });
   });
@@ -32,6 +32,6 @@ describe('navigasi per peran (R16)', () => {
     expect(parseHash('admin', '#/admin/rekap')).toEqual({ page: 'dashboard' });
     expect(parseHash('admin', '#/admin/verifikasi')).toEqual({ page: 'absensi', tab: 'verifikasi' });
     expect(parseHash('admin', '#/admin/database')).toEqual({ page: 'pengaturan' });
-    expect(parseHash('finance', '#/finance/spp')).toEqual({ page: 'keuangan', tab: 'spp' });
+    expect(parseHash('finance', '#/finance/spp')).toEqual({ page: 'keuangan', tab: 'pembayaran' });
   });
 });

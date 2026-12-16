@@ -1,343 +1,367 @@
-import { Fragment, useCallback, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { dataService } from '../services/dataService';
-import { attendanceGrid, codeLabels, codes, shortCodes } from '../utils/monthly';
-import { formatDateId } from '../utils/recap';
-import { Intro, NoRows, useAction, usePeriod, useResource } from '../components/Clinic';
+import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
 import { Modal } from '../components/Modal';
-import { SessionActions } from '../components/SessionActions';
-import type { AttendanceCode, Profile, ServiceType } from '../types/domain';
+import { ScheduleEditor } from '../components/ScheduleEditor';
+import { LinkPackageForm, SessionCard, SessionForm, type SessionContext } from '../components/Sessions';
+import type { TherapistPackage, TherapistSession } from '../types/domain';
+import {
+  cellsByPackage,
+  codeLabels,
+  codes,
+  monthColumns,
+  monthKey,
+  packageCounts,
+  shortCodes,
+  summaryTotals,
+  visiblePackages,
+  weekdayOf,
+} from '../utils/calendar';
+import { formatDateId } from '../utils/recap';
 
-export function AttendancePage({ readOnly = false }: { readOnly?: boolean }) {
+export type AttendanceView = 'kalender' | 'verifikasi' | 'hubungkan';
+
+type Detail =
+  | { kind: 'cell'; pkg: TherapistPackage; date: string }
+  | { kind: 'list'; title: string; ids: string[] }
+  | { kind: 'schedule'; pkg: TherapistPackage };
+
+/** Kalender per paket (R15). readOnly: finance, tanpa panel verifikasi dan tanpa tombol aksi. */
+export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOnly?: boolean; view?: AttendanceView }) {
   const { year, month, picker } = usePeriod();
   const { data, feedback, reload } = useResource(
     useCallback(
       () =>
         Promise.all([
-          dataService.getMonthlyAttendance(year, month),
+          dataService.getMonthlyAttendanceV3(year, month),
+          dataService.listTherapistSessions(),
+          dataService.listClients(),
           dataService.listProfiles(),
-          dataService.listServiceTypes(),
+          dataService.listServiceCatalog(),
+          dataService.listMonthClosings(),
         ]),
       [year, month],
     ),
   );
-
   const [search, setSearch] = useState('');
-  const [therapistFilter, setTherapistFilter] = useState('');
-  const [codeFilter, setCodeFilter] = useState<'' | AttendanceCode>('');
-  const [selected, select] = useState<{ client: string; date: string } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [record, setRecord] = useState(false);
+  const [therapist, setTherapist] = useState('');
+  const [detail, setDetail] = useState<Detail | null>(null);
+  if (!data) return feedback;
 
-  const filteredSessions = useMemo(() => {
-    const all = data?.[0].sessions ?? [];
-    return all.filter(
-      (s) =>
-        (!therapistFilter || s.therapist_id === therapistFilter) &&
-        (!codeFilter || (s.attendance_code ?? 'hadir') === codeFilter),
+  const [attendance, allSessions, clients, profiles, services, closings] = data;
+  const therapists = profiles.filter((p) => p.role === 'terapis');
+  const closedMonths = new Set(closings.map((c) => c.month.slice(0, 7)));
+  const closed = closedMonths.has(monthKey(year, month));
+  const context: SessionContext = {
+    clients,
+    therapists,
+    services,
+    sessions: allSessions,
+    packages: attendance.packages,
+    closedMonths,
+    readOnly,
+    changed: reload,
+  };
+  const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? 'Klien';
+  const serviceCode = (id: string) => services.find((s) => s.id === id)?.code ?? '';
+  const pending = allSessions.filter((s) => s.status === 'pending' && (!therapist || s.therapist_id === therapist));
+  const unlinked = allSessions.filter((s) => !s.package_id);
+
+  const columns = monthColumns(year, month);
+  const weekdayCount = columns.filter((c) => c.weekday !== 6).length;
+  const cell = cellsByPackage(attendance.schedules, attendance.sessions);
+  const needle = search.trim().toLowerCase();
+  const packages = visiblePackages(attendance.packages, year, month, attendance.schedules, attendance.sessions)
+    .filter((p) => !needle || `${clientName(p.client_id)} ${serviceCode(p.service_type_id)}`.toLowerCase().includes(needle))
+    .filter(
+      (p) =>
+        !therapist ||
+        [...attendance.sessions, ...attendance.schedules].some((x) => x.package_id === p.id && x.therapist_id === therapist),
+    )
+    .sort((a, b) => clientName(a.client_id).localeCompare(clientName(b.client_id), 'id'));
+  const shownIds = new Set(packages.map((p) => p.id));
+  const rows = attendance.summary.rows.filter((r) => shownIds.has(r.package_id) && (!therapist || r.therapist_id === therapist));
+  const totals = summaryTotals(rows);
+  const outside = [
+    ...attendance.sessions.filter((s) => weekdayOf(s.service_date) === 0).map((s) => `${clientName(s.client_id)} · ${formatDateId(s.service_date)} (sesi)`),
+    ...attendance.schedules
+      .filter((s) => weekdayOf(s.scheduled_date) === 0)
+      .map((s) => `${clientName(attendance.packages.find((p) => p.id === s.package_id)?.client_id ?? '')} · ${formatDateId(s.scheduled_date)} (jadwal)`),
+  ];
+  const verifiedIds = (match: (s: TherapistSession) => boolean) =>
+    attendance.sessions.filter((s) => s.status === 'verified' && match(s)).map((s) => s.id);
+
+  function count(n: number, title: string, ids: string[]) {
+    return (
+      <button type="button" className="link-number" onClick={() => setDetail({ kind: 'list', title, ids })}>
+        {n}
+      </button>
     );
-  }, [data, therapistFilter, codeFilter]);
-
-  const grid = useMemo(
-    () => attendanceGrid(year, month, data?.[0].schedules ?? [], filteredSessions),
-    [year, month, data, filteredSessions],
-  );
-
-  const clients = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase('id-ID');
-    return (data?.[0].clients ?? []).filter((c) => !q || c.name.toLocaleLowerCase('id-ID').includes(q));
-  }, [data, search]);
-
-  const cell = selected && grid.cell(selected.client, selected.date);
-  const therapists = data?.[1].filter((p) => p.role === 'terapis') ?? [];
-  const services = data?.[2] ?? [];
-  const weekdayCols = grid.columns.filter((c) => c.weekday !== 6);
-  const saturdayCols = grid.columns.filter((c) => c.weekday === 6);
-
-  return (
-    <section className="clinic-page">
-      <Intro title="Absensi Bulanan">
-        <p>Jadwal awal dan hasil sesi per klien (Senin–Jumat dan blok Sabtu terpisah).</p>
-      </Intro>
-
-      <div className="clinic-filters">
-        {picker}
-        <label>
-          Cari klien
-          <input type="search" placeholder="Nama klien..." value={search} onChange={(e) => setSearch(e.target.value)} />
-        </label>
-        <label>
-          Terapis
-          <select value={therapistFilter} onChange={(e) => setTherapistFilter(e.target.value)}>
-            <option value="">Semua terapis</option>
-            {therapists.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.display_name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Kode
-          <select value={codeFilter} onChange={(e) => setCodeFilter(e.target.value as '' | AttendanceCode)}>
-            <option value="">Semua kode</option>
-            {codes.map((c) => (
-              <option key={c} value={c}>
-                {codeLabels[c]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <div className="legend">
-        {codes.map((c) => (
-          <span key={c} className={'code ' + c}>
-            {shortCodes[c]} · {codeLabels[c]}
-          </span>
-        ))}
-        <small>● Menunggu verifikasi</small>
-      </div>
-
-      {message && <p role="status">{message}</p>}
-      {feedback}
-
-      {data &&
-        (clients.length ? (
-          <div className="sheet-scroll">
-            <table className="sheet">
-              <caption className="sr-only">Jadwal awal dan hasil sesi per klien</caption>
-              <thead>
-                <tr>
-                  <th rowSpan={2} className="sticky-col">
-                    Klien
-                  </th>
-                  <th rowSpan={2} className="sticky-subcol">
-                    Baris
-                  </th>
-                  {weekdayCols.length > 0 && (
-                    <th colSpan={weekdayCols.length} className="weekday-group">
-                      Senin–Jumat
-                    </th>
-                  )}
-                  {saturdayCols.length > 0 && (
-                    <th colSpan={saturdayCols.length} className="saturday-group">
-                      Sabtu
-                    </th>
-                  )}
-                </tr>
-                <tr>
-                  {grid.columns.map((c) => (
-                    <th key={c.date} className={c.weekday === 6 ? 'saturday-col' : 'weekday-col'}>
-                      {c.day}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {clients.map((client) => (
-                  <Fragment key={client.id}>
-                    {['Jadwal Awal', 'Hasil 1', 'Hasil 2'].map((label, i) => (
-                      <tr key={label} className={i === 0 ? 'schedule-row' : ''}>
-                        {i === 0 && (
-                          <th rowSpan={3} scope="rowgroup" className="sticky-col">
-                            {client.name}
-                          </th>
-                        )}
-                        <td className="sticky-subcol">{label}</td>
-                        {grid.columns.map((c) => {
-                          const day = grid.cell(client.id, c.date);
-                          const session = day.sessions[i - 1];
-                          const code = session?.attendance_code ?? 'hadir';
-                          return (
-                            <td key={c.date}>
-                              <button
-                                type="button"
-                                aria-label={client.name + ', ' + formatDateId(c.date) + ', ' + label}
-                                onClick={() => {
-                                  select({ client: client.id, date: c.date });
-                                  setRecord(false);
-                                  setMessage(null);
-                                }}
-                              >
-                                {i === 0 ? (
-                                  day.schedules
-                                    .map((p) => {
-                                      const st = services.find((s) => s.id === p.service_type_id);
-                                      return st?.code ?? st?.name ?? 'Jadwal';
-                                    })
-                                    .join(' / ') || '·'
-                                ) : session ? (
-                                  <span className={'code ' + code}>
-                                    {shortCodes[code]}
-                                    {session.status === 'pending' && ' ●'}
-                                  </span>
-                                ) : (
-                                  '·'
-                                )}
-                                {i === 2 && day.sessions.length > 2 && <b> +{day.sessions.length - 2}</b>}
-                              </button>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <NoRows />
-        ))}
-
-      {selected && cell && data && (
-        <Modal
-          title={(clients.find((c) => c.id === selected.client)?.name ?? 'Klien') + ' · ' + formatDateId(selected.date)}
-          onClose={() => select(null)}
-        >
-          <h3 className="font-semibold text-slate-900">Jadwal awal</h3>
-          {cell.schedules.length ? (
-            cell.schedules.map((p) => (
-              <p key={p.id}>
-                {services.find((s) => s.id === p.service_type_id)?.name} ·{' '}
-                {p.start_time?.slice(0, 5) || 'Jam belum diatur'}
-              </p>
-            ))
-          ) : (
-            <p className="text-sm text-slate-500">Belum ada jadwal.</p>
-          )}
-          <h3 className="mt-4 font-semibold text-slate-900">Hasil hari ini</h3>
-          {!cell.sessions.length && <p className="text-sm text-slate-500">Belum ada sesi.</p>}
-          {cell.sessions.map((s) => (
-            <article key={s.id} className="clinic-item">
-              <strong>
-                {s.service_type_name} · {codeLabels[s.attendance_code ?? 'hadir']}
-              </strong>
-              <p>
-                {s.therapist_name} · {s.duration_minutes} menit ·{' '}
-                {s.status === 'verified' ? 'Terverifikasi' : 'Menunggu verifikasi'}
-              </p>
-              {!readOnly && s.status === 'pending' && (
-                <SessionActions
-                  session={s}
-                  clients={data[0].clients}
-                  therapists={therapists}
-                  serviceTypes={services}
-                  onChanged={reload}
-                  onMessage={setMessage}
-                />
-              )}
-            </article>
-          ))}
-          {message && <p role="alert">{message}</p>}
-          {readOnly ? null : record ? (
-            <RecordForm
-              client={selected.client}
-              date={selected.date}
-              therapists={therapists}
-              services={services}
-              done={() => {
-                setRecord(false);
-                reload();
-              }}
-            />
-          ) : (
-            <button type="button" className="primary mt-3" onClick={() => setRecord(true)}>
-              Catat kode
-            </button>
-          )}
-        </Modal>
-      )}
-    </section>
-  );
-}
-
-function RecordForm({
-  client,
-  date,
-  therapists,
-  services,
-  done,
-}: {
-  client: string;
-  date: string;
-  therapists: Profile[];
-  services: ServiceType[];
-  done: () => void;
-}) {
-  const [code, setCode] = useState<AttendanceCode>('izin');
-  const [id] = useState(() => crypto.randomUUID());
-  const { run, busy, message } = useAction();
-
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    void run(async () => {
-      await dataService.recordSession({
-        id,
-        client_id: client,
-        service_date: date,
-        service_type_id: String(f.get('service')),
-        therapist_id: String(f.get('therapist')),
-        duration_minutes: Number(f.get('minutes')),
-        attendance_code: code,
-        admin_note: String(f.get('note')).trim() || null,
-      });
-      done();
-    });
   }
 
   return (
-    <form className="clinic-form mt-4" onSubmit={submit}>
-      <h3 className="font-semibold text-slate-900">Catat hasil terverifikasi</h3>
-      <label>
-        Terapis
-        <select required name="therapist" defaultValue="">
-          <option value="">Pilih terapis</option>
-          {therapists
-            .filter((p) => p.is_active)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.display_name}
-              </option>
+    <section className="clinic-page">
+      <Intro title={view === 'verifikasi' ? `Perlu verifikasi (${pending.length})` : view === 'hubungkan' ? `Perlu dihubungkan ke paket (${unlinked.length})` : 'Absensi'}>
+        {closed && <p role="status">Bulan ini sudah ditutup. Catatan terkunci.</p>}
+      </Intro>
+      {feedback}
+
+      {view !== 'kalender' && !readOnly && (
+        <>
+          {(view === 'verifikasi' ? pending : unlinked).length === 0 && <NoRows />}
+          {(view === 'verifikasi' ? pending : unlinked).map((s) =>
+            view === 'verifikasi' ? (
+              <SessionCard key={s.id} session={s} context={context} showClient />
+            ) : (
+              <article key={s.id} className="clinic-item">
+                <strong>
+                  {clientName(s.client_id)} · {formatDateId(s.service_date)}
+                </strong>
+                <LinkPackageForm session={s} context={context} />
+              </article>
+            ),
+          )}
+        </>
+      )}
+
+      {(view === 'kalender' || readOnly) && (
+        <>
+          <div className="clinic-filters">
+            {picker}
+            <label>
+              Cari klien atau paket
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+            <label>
+              Terapis
+              <select value={therapist} onChange={(e) => setTherapist(e.target.value)}>
+                <option value="">Semua terapis</option>
+                {therapists.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.display_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="flex flex-wrap gap-2 text-xs">
+            {codes.map((c) => (
+              <span key={c} className={`code-chip code-${c}`}>
+                {shortCodes[c]} · {codeLabels[c]}
+              </span>
             ))}
-        </select>
-      </label>
-      <label>
-        Layanan
-        <select required name="service" defaultValue="">
-          <option value="">Pilih layanan</option>
-          {services
-            .filter((s) => s.is_active)
-            .map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-        </select>
-      </label>
-      <label>
-        Kode
-        <select value={code} onChange={(e) => setCode(e.target.value as AttendanceCode)}>
-          {codes.map((c) => (
-            <option key={c} value={c}>
-              {codeLabels[c]}
-            </option>
+            <span>⧗ garis putus-putus = menunggu verifikasi</span>
+          </p>
+          {packages.length === 0 ? (
+            <NoRows />
+          ) : (
+            <div className="sheet-scroll">
+              <table className="sheet">
+                <thead>
+                  <tr>
+                    <th rowSpan={2} className="sheet-name">Klien & paket</th>
+                    <th rowSpan={2}>Baris</th>
+                    <th colSpan={weekdayCount}>Senin–Jumat</th>
+                    <th colSpan={columns.length - weekdayCount}>Sabtu</th>
+                    {codes.map((c) => (
+                      <th key={c} rowSpan={2}>{codeLabels[c]}</th>
+                    ))}
+                    <th rowSpan={2}>Sisa</th>
+                  </tr>
+                  <tr>
+                    {columns.map((c) => (
+                      <th key={c.date}>{c.day}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {packages.map((p) => {
+                    const counts = packageCounts(rows, p.id);
+                    const label = `${clientName(p.client_id)} ${serviceCode(p.service_type_id)}`;
+                    const remaining = rows.find((r) => r.package_id === p.id)?.remaining ?? p.remaining_quota;
+                    return (
+                      <Fragment key={p.id}>
+                        <tr>
+                          <th rowSpan={2} className="sheet-name">
+                            {clientName(p.client_id)}
+                            <small>
+                              {serviceCode(p.service_type_id)} · {p.quota} sesi · {p.start_month.slice(0, 7)}
+                            </small>
+                            {!readOnly && (
+                              <button type="button" className="link-number" onClick={() => setDetail({ kind: 'schedule', pkg: p })}>
+                                Jadwal
+                              </button>
+                            )}
+                          </th>
+                          <td>Jadwal awal</td>
+                          {columns.map((c) => (
+                            <td key={c.date}>{cell(p.id, c.date).schedules.length ? '●' : ''}</td>
+                          ))}
+                          {codes.map((code) => (
+                            <td key={code} rowSpan={2}>
+                              {count(counts[code], `${label} · ${codeLabels[code]}`, verifiedIds((s) => s.package_id === p.id && s.attendance_code === code && (!therapist || s.therapist_id === therapist)))}
+                            </td>
+                          ))}
+                          <td rowSpan={2}>
+                            <button
+                              type="button"
+                              className="link-number"
+                              onClick={() =>
+                                setDetail({
+                                  kind: 'list',
+                                  title: `${label} · sesi pemakai kuota`,
+                                  ids: allSessions
+                                    .filter((s) => s.package_id === p.id && s.status === 'verified' && ['hadir', 'ganti', 'hangus'].includes(s.attendance_code) && s.service_date.slice(0, 7) <= monthKey(year, month))
+                                    .map((s) => s.id),
+                                })
+                              }
+                            >
+                              {remaining}/{p.quota}
+                            </button>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>Realisasi</td>
+                          {columns.map((c) => {
+                            const value = cell(p.id, c.date);
+                            return (
+                              <td key={c.date}>
+                                <button
+                                  type="button"
+                                  className="sheet-cell"
+                                  aria-label={`${label}, ${formatDateId(c.date)}, ${value.sessions.map((s) => codeLabels[s.attendance_code]).join(', ') || 'kosong'}`}
+                                  onClick={() => setDetail({ kind: 'cell', pkg: p, date: c.date })}
+                                >
+                                  {value.sessions.slice(0, 2).map((s) => (
+                                    <span key={s.id} className={`code-chip code-${s.attendance_code}${s.status === 'pending' ? ' pending' : ''}`}>
+                                      {shortCodes[s.attendance_code]}
+                                      {s.status === 'pending' ? '⧗' : ''}
+                                    </span>
+                                  ))}
+                                  {value.sessions.length > 2 ? <span>+{value.sessions.length - 2}</span> : null}
+                                  {value.sessions.length === 0 ? '·' : null}
+                                </button>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {outside.length > 0 && (
+            <section className="clinic-panel">
+              <header>
+                <h2>Di luar kalender (Minggu)</h2>
+              </header>
+              {outside.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </section>
+          )}
+          {rows.length > 0 && (
+            <section className="clinic-panel">
+              <header>
+                <h2>Ringkasan per terapis</h2>
+              </header>
+              <div className="sheet-scroll">
+                <table className="sheet">
+                  <thead>
+                    <tr>
+                      <th>Terapis</th>
+                      <th>Klien</th>
+                      {codes.map((c) => (
+                        <th key={c}>{codeLabels[c]}</th>
+                      ))}
+                      <th>Sisa</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {totals.therapists.map((group) => (
+                      <Fragment key={group.id}>
+                        {group.rows.map((r) => (
+                          <tr key={r.package_id}>
+                            <td>{r.therapist_name}</td>
+                            <td>{r.client_name}</td>
+                            {codes.map((c) => (
+                              <td key={c}>
+                                {count(r[c], `${r.therapist_name} · ${r.client_name} · ${codeLabels[c]}`, verifiedIds((s) => s.package_id === r.package_id && s.therapist_id === r.therapist_id && s.attendance_code === c))}
+                              </td>
+                            ))}
+                            <td>{r.remaining}/{r.quota}</td>
+                          </tr>
+                        ))}
+                        <tr className="font-semibold">
+                          <td colSpan={2}>Total {group.name}</td>
+                          {codes.map((c) => (
+                            <td key={c}>{group.total[c]}</td>
+                          ))}
+                          <td />
+                        </tr>
+                      </Fragment>
+                    ))}
+                    <tr className="font-bold">
+                      <td colSpan={2}>Total</td>
+                      {codes.map((c) => (
+                        <td key={c}>{totals.total[c]}</td>
+                      ))}
+                      <td>{totals.remaining}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      {detail?.kind === 'cell' && (
+        <Modal title={`${clientName(detail.pkg.client_id)} · ${formatDateId(detail.date)}`} onClose={() => setDetail(null)}>
+          {cell(detail.pkg.id, detail.date).schedules.map((s) => (
+            <p key={s.id}>
+              Jadwal awal: {therapists.find((t) => t.id === s.therapist_id)?.display_name} · {s.duration_minutes} menit
+            </p>
           ))}
-        </select>
-      </label>
-      <label>
-        Durasi (menit)
-        <input name="minutes" required type="number" step="1" min={['izin', 'hangus'].includes(code) ? 0 : 1} />
-      </label>
-      <label>
-        Catatan
-        <textarea name="note" />
-      </label>
-      {message && <p role="alert">{message}</p>}
-      <button type="submit" className="primary" disabled={busy}>
-        Simpan sebagai sesi terverifikasi
-      </button>
-    </form>
+          {cell(detail.pkg.id, detail.date).sessions.map((s) => (
+            <SessionCard key={s.id} session={s} context={context} />
+          ))}
+          {cell(detail.pkg.id, detail.date).sessions.length === 0 && <p>Belum ada sesi.</p>}
+          {!readOnly && !closedMonths.has(detail.date.slice(0, 7)) && (
+            <details>
+              <summary>Catat hasil</summary>
+              <SessionForm
+                context={context}
+                pkg={detail.pkg}
+                date={detail.date}
+                duration={cell(detail.pkg.id, detail.date).schedules[0]?.duration_minutes}
+                done={reload}
+              />
+            </details>
+          )}
+        </Modal>
+      )}
+      {detail?.kind === 'list' && (
+        <Modal title={detail.title} onClose={() => setDetail(null)}>
+          {detail.ids.length === 0 && <p>Tidak ada sesi.</p>}
+          {allSessions
+            .filter((s) => detail.ids.includes(s.id))
+            .map((s) => (
+              <SessionCard key={s.id} session={s} context={{ ...context, readOnly: true }} showClient />
+            ))}
+        </Modal>
+      )}
+      {detail?.kind === 'schedule' && (
+        <ScheduleEditor
+          pkg={detail.pkg}
+          title={clientName(detail.pkg.client_id)}
+          therapists={therapists}
+          onClose={() => setDetail(null)}
+          onChanged={reload}
+        />
+      )}
+    </section>
   );
 }

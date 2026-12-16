@@ -16,21 +16,14 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { dataService } from './services/dataService';
 import { configurationError } from './lib/supabase';
 import { Tabs } from './components/Tabs';
+import type { AttendanceView } from './pages/AttendancePage';
 import { NAV, formatRoute, parseHash, type Route } from './utils/nav';
 
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
-const AdminRecapPage = lazy(() => import('./pages/AdminRecapPage').then((m) => ({ default: m.AdminRecapPage })));
 const AttendancePage = lazy(() => import('./pages/AttendancePage').then((m) => ({ default: m.AttendancePage })));
-const AdminVerificationPage = lazy(() =>
-  import('./pages/AdminVerificationPage').then((m) => ({ default: m.AdminVerificationPage })),
-);
-const AdminMasterDataPage = lazy(() =>
-  import('./pages/AdminMasterDataPage').then((m) => ({ default: m.AdminMasterDataPage })),
-);
-const ClientsPackagesPage = lazy(() =>
-  import('./pages/ClientsPackagesPage').then((m) => ({ default: m.ClientsPackagesPage })),
-);
-const RevenuePage = lazy(() => import('./pages/FinancePages').then((m) => ({ default: m.RevenuePage })));
+const ClientsPackagesPage = lazy(() => import('./pages/ClientsPackagesPage').then((m) => ({ default: m.ClientsPackagesPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const FinanceReportPage = lazy(() => import('./pages/FinancePages').then((m) => ({ default: m.FinanceReportPage })));
 const PaymentsPage = lazy(() => import('./pages/FinancePages').then((m) => ({ default: m.PaymentsPage })));
 const TherapistInputPage = lazy(() =>
   import('./pages/TherapistInputPage').then((m) => ({ default: m.TherapistInputPage })),
@@ -46,10 +39,6 @@ function AuthenticatedShell() {
   const { profile, loading, signOut } = useAuth();
   const [route, setRoute] = useState<Route>({ page: '' });
   const [unreadCount, setUnreadCount] = useState(0);
-  const [verificationMonthFilter, setVerificationMonthFilter] = useState<{
-    year?: number;
-    month?: number;
-  }>({});
 
   const role = profile?.role;
 
@@ -124,11 +113,6 @@ function AuthenticatedShell() {
     );
   }
 
-  function handleOpenVerificationQueue(year: number, month: number) {
-    setVerificationMonthFilter({ year, month });
-    navigate('absensi', 'verifikasi');
-  }
-
   const ICONS: Record<string, typeof BarChart3> = {
     dashboard: BarChart3,
     klien: ClipboardList,
@@ -151,10 +135,7 @@ function AuthenticatedShell() {
       label={`Bagian ${currentPage.label}`}
       tabs={currentPage.tabs}
       active={route.tab ?? currentPage.tabs[0].id}
-      onChange={(tab) => {
-        if (tab === 'verifikasi') setVerificationMonthFilter({});
-        navigate(currentPage.id, tab);
-      }}
+      onChange={(tab) => navigate(currentPage.id, tab)}
     />
   ) : null;
 
@@ -233,24 +214,16 @@ function AuthenticatedShell() {
           {tabBar}
           {profile.role !== 'terapis' && (
             <>
-              {route.page === 'dashboard' && (
-                <AdminRecapPage
-                  onOpenVerificationQueue={profile.role === 'admin' ? handleOpenVerificationQueue : undefined}
-                />
-              )}
+              {route.page === 'dashboard' && <FinanceReportPage title="Dashboard" />}
               {route.page === 'klien' && <ClientsPackagesPage canEdit={profile.role === 'admin'} />}
-              {route.page === 'absensi' && route.tab !== 'verifikasi' && (
-                <AttendancePage readOnly={profile.role !== 'admin'} />
+              {route.page === 'absensi' && (
+                <AttendancePage readOnly={profile.role !== 'admin'} view={route.tab as AttendanceView | undefined} />
               )}
-              {profile.role === 'admin' && route.page === 'absensi' && route.tab === 'verifikasi' && (
-                <AdminVerificationPage
-                  initialYear={verificationMonthFilter.year}
-                  initialMonth={verificationMonthFilter.month}
-                />
+              {route.page === 'keuangan' && route.tab !== 'pembayaran' && (
+                <FinanceReportPage canClose={profile.role === 'admin'} />
               )}
-              {route.page === 'keuangan' && route.tab !== 'spp' && <RevenuePage />}
-              {route.page === 'keuangan' && route.tab === 'spp' && <PaymentsPage />}
-              {profile.role === 'admin' && route.page === 'pengaturan' && <AdminMasterDataPage />}
+              {route.page === 'keuangan' && route.tab === 'pembayaran' && <PaymentsPage />}
+              {profile.role === 'admin' && route.page === 'pengaturan' && <SettingsPage />}
             </>
           )}
 

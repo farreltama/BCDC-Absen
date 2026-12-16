@@ -1,4 +1,4 @@
-import { uiError } from '../utils/ui';
+import { INACTIVE_ACCOUNT, uiError } from '../utils/ui';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { configurationError, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { dataService } from '../services/dataService';
@@ -27,9 +27,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function refresh(ticket: number, userId?: string) {
       try {
         const next = await dataService.getCurrentProfile();
-        if (generation.current === ticket) {
-          setProfile(next);
-          setError(null);
+        if (generation.current !== ticket) return;
+        setProfile(next);
+        setError(null);
+        // R12: sesi masih ada tetapi profil nonaktif (mis. terapis resign).
+        if (!next && userId) {
+          await dataService.signOut();
+          setError(INACTIVE_ACCOUNT);
         }
       } catch (err) {
         if (generation.current === ticket) {
@@ -40,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (generation.current === ticket) setLoading(false);
       }
     }
-    void refresh(++generation.current);
+    if (!isSupabaseConfigured) void refresh(++generation.current);
     const subscription = isSupabaseConfigured && supabase
       ? supabase.auth.onAuthStateChange((_event, session) => {
           clearTimeout(timer);

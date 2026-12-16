@@ -1,0 +1,309 @@
+import { useCallback, useState } from 'react';
+import { dataService } from '../services/dataService';
+import { Intro, NoRows, useAction, useResource } from '../components/Clinic';
+import { FormModal, rupiah, value } from '../components/Form';
+import { Tabs } from '../components/Tabs';
+import type { BillingUnit, Profile, ServiceCatalogItem, ServiceCategory, UserRole } from '../types/domain';
+
+const tabs = [
+  { id: 'layanan', label: 'Layanan & Tarif' },
+  { id: 'terapis', label: 'Terapis & Akun' },
+  { id: 'akun', label: 'Akun Admin/Finance' },
+  { id: 'klinik', label: 'Pengaturan Klinik' },
+] as const;
+const units: Record<BillingUnit, string> = { per_sesi: 'per sesi', per_jam: 'per jam', per_menit: 'per menit' };
+const categories: Record<ServiceCategory, string> = { terapi: 'Terapi', konseling: 'Konseling', evaluasi: 'Evaluasi' };
+
+type Editor =
+  | { kind: 'service'; row?: ServiceCatalogItem }
+  | { kind: 'profile'; row?: Profile }
+  | { kind: 'password' | 'active'; row: Profile };
+
+export function SettingsPage() {
+  const [tab, setTab] = useState<string>('layanan');
+  const [editor, edit] = useState<Editor | null>(null);
+  const { data, feedback, reload } = useResource(
+    useCallback(
+      () => Promise.all([dataService.listServiceCatalog(), dataService.listProfiles(), dataService.getClinicSettings()]),
+      [],
+    ),
+  );
+  const { run, busy, message } = useAction();
+  const done = () => {
+    edit(null);
+    reload();
+  };
+  if (!data) return feedback;
+  const [services, profiles, settings] = data;
+  const people = profiles.filter((p) => (tab === 'terapis' ? p.role === 'terapis' : p.role !== 'terapis'));
+
+  return (
+    <section className="clinic-page">
+      <Intro title="Pengaturan" />
+      <Tabs label="Bagian Pengaturan" tabs={tabs} active={tab} onChange={setTab} />
+      {feedback}
+      {message && <p role="alert">{message}</p>}
+
+      {tab !== 'klinik' && (
+        <button type="button" className="primary" onClick={() => edit({ kind: tab === 'layanan' ? 'service' : 'profile' })}>
+          Tambah {tab === 'layanan' ? 'layanan' : 'akun'}
+        </button>
+      )}
+
+      {tab === 'layanan' &&
+        services.map((s) => (
+          <article key={s.id} className="clinic-item">
+            <strong>
+              {s.code} · {s.name}
+            </strong>
+            <p>
+              {categories[s.category]} · {rupiah(s.rate)} {units[s.billing_unit]}
+              {s.overtime_rate_per_minute ? ` · +${rupiah(s.overtime_rate_per_minute)}/menit, toleransi ${s.tolerance_minutes} menit` : ''}
+              {s.standard_duration_minutes ? ` · standar ${s.standard_duration_minutes} menit` : ''}
+              {s.consumes_quota ? '' : ' · tidak memakai kuota'}
+              {s.is_active ? '' : ' · Nonaktif'}
+            </p>
+            <div className="actions">
+              <button type="button" onClick={() => edit({ kind: 'service', row: s })}>
+                Ubah
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await dataService.updateServiceCatalogItem(s.id, { is_active: !s.is_active });
+                    reload();
+                  })
+                }
+              >
+                {s.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+              </button>
+            </div>
+          </article>
+        ))}
+
+      {(tab === 'terapis' || tab === 'akun') && (
+        <>
+          {people.length === 0 && <NoRows />}
+          {people.map((p) => (
+            <article key={p.id} className="clinic-item">
+              <strong>{p.display_name}</strong>
+              <p>
+                {p.username ?? '-'} · {p.role}
+                {p.job_title ? ` · ${p.job_title}` : ''}
+                {p.discipline ? ` · ${p.discipline}` : ''} · {p.is_active ? 'Aktif' : p.role === 'terapis' ? 'Resign' : 'Nonaktif'}
+              </p>
+              <div className="actions">
+                <button type="button" onClick={() => edit({ kind: 'profile', row: p })}>
+                  Ubah
+                </button>
+                <button type="button" onClick={() => edit({ kind: 'password', row: p })}>
+                  Reset sandi
+                </button>
+                <button type="button" onClick={() => edit({ kind: 'active', row: p })}>
+                  {p.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                </button>
+              </div>
+            </article>
+          ))}
+        </>
+      )}
+
+      {tab === 'klinik' && (
+        <form
+          key={`${settings.registration_fee}-${settings.evaluation_interval_sessions}`}
+          className="clinic-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            void run(async () => {
+              await dataService.updateClinicSettings({
+                registration_fee: Number(value(f, 'fee')),
+                evaluation_interval_sessions: Number(value(f, 'interval')) || null,
+              });
+              reload();
+            });
+          }}
+        >
+          <label>
+            Biaya registrasi (Rp)
+            <input type="number" name="fee" min={0} step={1} required defaultValue={settings.registration_fee} />
+          </label>
+          <label>
+            Evaluasi setiap berapa sesi (boleh kosong)
+            <input type="number" name="interval" min={1} step={1} defaultValue={settings.evaluation_interval_sessions ?? ''} />
+          </label>
+          <button type="submit" className="primary" disabled={busy}>
+            Simpan
+          </button>
+        </form>
+      )}
+
+      {editor?.kind === 'service' && <ServiceForm row={editor.row} onClose={() => edit(null)} done={done} />}
+      {editor?.kind === 'profile' && (
+        <FormModal
+          title={editor.row ? 'Ubah akun' : 'Tambah akun'}
+          onClose={() => edit(null)}
+          done={done}
+          save={(f) => {
+            const fields = {
+              display_name: value(f, 'name'),
+              job_title: value(f, 'job') || null,
+              discipline: value(f, 'discipline') || null,
+            };
+            return editor.row
+              ? dataService.updateProfile(editor.row.id, fields)
+              : dataService.createAccount({
+                  ...fields,
+                  username: value(f, 'username'),
+                  password: String(f.get('password')),
+                  role: (tab === 'terapis' ? 'terapis' : value(f, 'role')) as UserRole,
+                });
+          }}
+        >
+          <label>
+            Nama
+            <input name="name" required defaultValue={editor.row?.display_name} />
+          </label>
+          <label>
+            Jabatan
+            <input name="job" defaultValue={editor.row?.job_title ?? ''} />
+          </label>
+          <label>
+            Bidang
+            <input name="discipline" defaultValue={editor.row?.discipline ?? ''} />
+          </label>
+          {!editor.row && (
+            <>
+              <label>
+                Username
+                <input name="username" required autoComplete="off" />
+              </label>
+              <label>
+                Kata sandi awal
+                <input type="password" name="password" required minLength={8} autoComplete="new-password" />
+              </label>
+              {tab === 'akun' && (
+                <label>
+                  Peran
+                  <select name="role">
+                    <option value="admin">Admin</option>
+                    <option value="finance">Finance</option>
+                  </select>
+                </label>
+              )}
+            </>
+          )}
+        </FormModal>
+      )}
+      {editor?.kind === 'password' && (
+        <FormModal
+          title={`Reset sandi · ${editor.row.display_name}`}
+          onClose={() => edit(null)}
+          done={done}
+          save={(f) => dataService.resetPassword(editor.row.id, String(f.get('password')))}
+        >
+          <label>
+            Kata sandi baru
+            <input type="password" name="password" required minLength={8} autoComplete="new-password" />
+          </label>
+        </FormModal>
+      )}
+      {editor?.kind === 'active' && (
+        <FormModal
+          title={`${editor.row.is_active ? 'Nonaktifkan' : 'Aktifkan'} · ${editor.row.display_name}`}
+          onClose={() => edit(null)}
+          done={done}
+          label="Ya, lanjutkan"
+          save={() => dataService.setActive(editor.row.id, !editor.row.is_active)}
+        >
+          <p>{editor.row.is_active ? 'Akun ini tidak akan bisa masuk portal lagi.' : 'Akun ini bisa masuk portal kembali.'}</p>
+        </FormModal>
+      )}
+    </section>
+  );
+}
+
+function ServiceForm({ row, onClose, done }: { row?: ServiceCatalogItem; onClose: () => void; done: () => void }) {
+  const [unit, setUnit] = useState<BillingUnit>(row?.billing_unit ?? 'per_sesi');
+  const [category, setCategory] = useState<ServiceCategory>(row?.category ?? 'terapi');
+  return (
+    <FormModal
+      title={row ? 'Ubah layanan' : 'Tambah layanan'}
+      onClose={onClose}
+      done={done}
+      save={(f) => {
+        const input = {
+          code: value(f, 'code'),
+          name: value(f, 'name'),
+          category,
+          billing_unit: unit,
+          rate: Number(value(f, 'rate')),
+          overtime_rate_per_minute: unit === 'per_jam' ? Number(value(f, 'extra') || 0) : null,
+          tolerance_minutes: unit === 'per_jam' ? Number(value(f, 'tolerance') || 0) : 0,
+          standard_duration_minutes: Number(value(f, 'standard')) || null,
+          consumes_quota: f.has('quota'),
+          billable: f.has('billable'),
+        };
+        return row ? dataService.updateServiceCatalogItem(row.id, input) : dataService.createServiceCatalogItem(input);
+      }}
+    >
+      <label>
+        Kode
+        <input name="code" required defaultValue={row?.code} />
+      </label>
+      <label>
+        Nama
+        <input name="name" required defaultValue={row?.name} />
+      </label>
+      <label>
+        Kategori
+        <select value={category} onChange={(e) => setCategory(e.target.value as ServiceCategory)}>
+          {Object.entries(categories).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Satuan tagih
+        <select value={unit} onChange={(e) => setUnit(e.target.value as BillingUnit)}>
+          {Object.entries(units).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Tarif (Rp {units[unit]})
+        <input type="number" name="rate" min={0} step={1} required defaultValue={row?.rate} />
+      </label>
+      {unit === 'per_jam' && (
+        <>
+          <label>
+            Tarif tambahan per menit (Rp)
+            <input type="number" name="extra" min={0} step={1} defaultValue={row?.overtime_rate_per_minute ?? 0} />
+          </label>
+          <label>
+            Toleransi (menit)
+            <input type="number" name="tolerance" min={0} step={1} defaultValue={row?.tolerance_minutes ?? 0} />
+          </label>
+        </>
+      )}
+      <label>
+        Durasi standar (menit)
+        <input type="number" name="standard" min={1} step={1} defaultValue={row?.standard_duration_minutes ?? 60} />
+      </label>
+      {/* D1: Evaluasi ditagih per sesi tanpa mengurangi kuota. */}
+      <label>
+        <input type="checkbox" name="quota" key={`q-${category}`} defaultChecked={row?.consumes_quota ?? category !== 'evaluasi'} /> Memakai kuota paket
+      </label>
+      <label>
+        <input type="checkbox" name="billable" defaultChecked={row?.billable ?? true} /> Ditagih
+      </label>
+    </FormModal>
+  );
+}

@@ -1,303 +1,236 @@
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useState } from 'react';
 import { dataService } from '../services/dataService';
-import type { Client, Payment, PaymentMethod, SessionWithDetails } from '../types/domain';
-import { balance, codeLabels, rupiah, sessionValue } from '../utils/monthly';
-import { formatDateId, getTodayIsoDate } from '../utils/recap';
-import { Intro, NoRows, useAction, usePeriod, useResource } from '../components/Clinic';
+import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
+import { FormModal, rupiah, useSubmissionId, value } from '../components/Form';
 import { Modal } from '../components/Modal';
+import type { AccrualSummary, AdjustmentTarget, MonthClosing } from '../types/domain';
+import { monthKey } from '../utils/calendar';
+import { MONTH_NAMES_ID, formatDateId } from '../utils/recap';
 
-function SessionList({ rows }: { rows: SessionWithDetails[] }) {
-  return rows.length ? (
-    <ul>
-      {rows.map((s) => (
-        <li key={s.id} className="clinic-item">
-          <strong>
-            {s.client_name} · {rupiah(sessionValue(s))}
-          </strong>
-          <p>
-            {formatDateId(s.service_date)} · {s.service_type_name} · {s.therapist_name} ·{' '}
-            {codeLabels[s.attendance_code ?? 'hadir']}
-          </p>
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <NoRows />
-  );
-}
+const kpis = [
+  { key: 'cash_in', label: 'Kas Masuk' },
+  { key: 'recognized', label: 'Pendapatan Diakui' },
+  { key: 'receivable', label: 'Piutang' },
+  { key: 'deferred', label: 'Diterima di Muka' },
+] as const satisfies readonly { key: keyof AccrualSummary; label: string }[];
 
-export function RevenuePage() {
+/** Empat KPI, buku besar per klien, closing, dan adjustment. Semua angka dari laporan server. */
+export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { title?: string; canClose?: boolean }) {
   const { year, month, picker } = usePeriod();
-  const { data, feedback } = useResource(
-    useCallback(() => dataService.getMonthlyRevenue(year, month), [year, month]),
-  );
-  const [detail, setDetail] = useState<{ name: string; rows: SessionWithDetails[] } | null>(null);
-
-  return (
-    <section className="clinic-page">
-      <Intro title="Pendapatan Jasa">
-        <p>Nilai jasa dari sesi terverifikasi (Izin bernilai Rp 0).</p>
-      </Intro>
-      {picker}
-      {feedback}
-      {data && (
-        <>
-          <button
-            type="button"
-            className="value-card"
-            onClick={() => setDetail({ name: 'Total nilai jasa', rows: data.sessions })}
-          >
-            Total nilai jasa<strong>{rupiah(data.service_value)}</strong>
-          </button>
-          <div className="report-columns">
-            {(
-              [
-                ['Jenis layanan', data.by_service],
-                ['Klien', data.by_client],
-                ['Terapis', data.by_therapist],
-              ] as const
-            ).map(([group, rows]) => (
-              <section className="clinic-panel" key={group}>
-                <h2>{group}</h2>
-                {rows.length ? (
-                  rows.map((r) => (
-                    <button
-                      type="button"
-                      key={r.id}
-                      className="report-line"
-                      onClick={() => setDetail({ name: r.name, rows: r.sessions })}
-                    >
-                      <span>{r.name}</span>
-                      <strong>{rupiah(r.service_value)}</strong>
-                    </button>
-                  ))
-                ) : (
-                  <NoRows />
-                )}
-              </section>
-            ))}
-          </div>
-        </>
-      )}
-      {detail && (
-        <Modal title={detail.name} onClose={() => setDetail(null)}>
-          <SessionList rows={detail.rows} />
-        </Modal>
-      )}
-    </section>
-  );
-}
-
-export function PaymentsPage() {
-  const { year, month, picker, billingMonth } = usePeriod();
   const { data, feedback, reload } = useResource(
     useCallback(
-      () =>
-        Promise.all([
-          dataService.getMonthlyPaymentSummary(year, month),
-          dataService.listPayments(billingMonth),
-          dataService.listClients(),
-        ]),
-      [year, month, billingMonth],
+      () => Promise.all([dataService.getFinanceReport(year, month), dataService.listMonthClosings()]),
+      [year, month],
     ),
   );
-  const [adding, setAdding] = useState(false);
-  const [voiding, setVoiding] = useState<Payment | null>(null);
+  const [kpi, setKpi] = useState<(typeof kpis)[number] | null>(null);
+  const [ledger, setLedger] = useState<{ id: string; name: string } | null>(null);
+  const [dialog, setDialog] = useState<'close' | 'adjust' | null>(null);
+  const report = data?.[0];
+  const closing = data?.[1].find((c) => c.month.startsWith(monthKey(year, month)));
+  const clientIds = [...new Set(report?.packages.map((p) => p.client_id))];
+  const period = `${MONTH_NAMES_ID[month - 1]} ${year}`;
+  const done = () => {
+    setDialog(null);
+    reload();
+  };
 
   return (
     <section className="clinic-page">
-      <Intro title="SPP / Uang Masuk">
-        <p>Ringkasan nilai jasa vs uang masuk per klien per bulan dan catatan pembayaran.</p>
+      <Intro title={title}>
+        {closing && <p role="status">Ditutup {formatDateId(closing.closed_at.slice(0, 10))}</p>}
       </Intro>
       {picker}
       {feedback}
-      {data && (
+      {report && (
         <>
-          <div className="clinic-panel">
-            <header>
-              <h2>Ringkasan per klien</h2>
-              <button type="button" className="primary" onClick={() => setAdding(true)}>
-                Catat pembayaran
+          <div className="grid gap-3 sm:grid-cols-4">
+            {kpis.map((k) => (
+              <button key={k.key} type="button" className="clinic-item text-left" onClick={() => setKpi(k)}>
+                <span>{k.label}</span>
+                <strong className="text-lg">{rupiah(report.summary[k.key])}</strong>
               </button>
-            </header>
-            <div className="sheet-scroll">
-              <table className="report-table">
-                <thead>
-                  <tr>
-                    {['Klien', 'Nilai jasa', 'Uang masuk', 'Selisih'].map((s) => (
-                      <th key={s}>{s}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data[0].clients.map((c) => (
-                    <tr key={c.client_id}>
-                      <th>{c.client_name}</th>
-                      <td>{rupiah(c.service_value)}</td>
-                      <td>{rupiah(c.money_received)}</td>
-                      <td>{rupiah(balance(c.service_value, c.money_received))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <th>Total</th>
-                    <td>{rupiah(data[0].service_value)}</td>
-                    <td>{rupiah(data[0].money_received)}</td>
-                    <td>{rupiah(data[0].difference)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+            ))}
           </div>
-
-          <section className="clinic-panel">
-            <h2>Pembayaran bulan tagihan ini</h2>
-            {data[1].length ? (
-              data[1].map((p) => (
-                <article key={p.id} className="clinic-item">
-                  <strong>
-                    {data[2].find((c) => c.id === p.client_id)?.name} · {rupiah(p.amount)}
-                  </strong>
-                  <p>
-                    {formatDateId(p.received_on)} · {p.method}
-                    {p.note && ' · ' + p.note}
+          {canClose && (
+            <div className="flex flex-wrap gap-2">
+              {!closing && (
+                <button type="button" className="primary" onClick={() => setDialog('close')}>
+                  Closing {period}
+                </button>
+              )}
+              {data[1].length > 0 && (
+                <button type="button" className="primary" onClick={() => setDialog('adjust')}>
+                  Tambah adjustment
+                </button>
+              )}
+            </div>
+          )}
+          <h2 className="font-semibold">Buku besar per klien</h2>
+          {clientIds.length === 0 && <NoRows />}
+          {clientIds.map((id) => {
+            const rows = report.packages.filter((p) => p.client_id === id);
+            return (
+              <details key={id} className="clinic-item">
+                <summary>
+                  <strong>{rows[0].client_name}</strong> · {rows.length} paket
+                </summary>
+                {rows.map((p, i) => (
+                  <p key={p.package_id}>
+                    Paket {i + 1}: {kpis.map((k) => `${k.label} ${rupiah(p[k.key])}`).join(' · ')} · Sisa tagihan{' '}
+                    {rupiah(p.remaining_billing)}
                   </p>
-                  {p.voided_at ? (
-                    <p>Dibatalkan · {p.void_reason}</p>
-                  ) : (
-                    <button type="button" className="text-action" onClick={() => setVoiding(p)}>
-                      Batalkan pembayaran
-                    </button>
-                  )}
-                </article>
-              ))
-            ) : (
-              <NoRows />
-            )}
-          </section>
-
-          {adding && (
-            <Modal title="Catat pembayaran" onClose={() => setAdding(false)}>
-              <PaymentForm
-                clients={data[2]}
-                month={billingMonth}
-                done={() => {
-                  setAdding(false);
-                  reload();
-                }}
-              />
-            </Modal>
-          )}
-          {voiding && (
-            <Modal title="Batalkan pembayaran" onClose={() => setVoiding(null)}>
-              <p>
-                {data[2].find((c) => c.id === voiding.client_id)?.name} · {rupiah(voiding.amount)}
-              </p>
-              <VoidForm
-                payment={voiding}
-                done={() => {
-                  setVoiding(null);
-                  reload();
-                }}
-              />
-            </Modal>
-          )}
+                ))}
+                <div className="actions">
+                  <button type="button" onClick={() => setLedger({ id, name: rows[0].client_name })}>
+                    Rincian kumulatif
+                  </button>
+                </div>
+              </details>
+            );
+          })}
         </>
       )}
+      {kpi && report && (
+        <Modal title={`${kpi.label} · ${period}`} onClose={() => setKpi(null)}>
+          {report.packages
+            .filter((p) => p[kpi.key] !== 0)
+            .map((p) => (
+              <article key={p.package_id} className="clinic-item">
+                <strong>{p.client_name}</strong>
+                <p>{rupiah(p[kpi.key])}</p>
+                <div className="actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setKpi(null);
+                      setLedger({ id: p.client_id, name: p.client_name });
+                    }}
+                  >
+                    Lihat transaksi
+                  </button>
+                </div>
+              </article>
+            ))}
+        </Modal>
+      )}
+      {ledger && <Ledger client={ledger} onClose={() => setLedger(null)} />}
+      {dialog === 'close' && (
+        <FormModal
+          title={`Closing ${period}`}
+          onClose={() => setDialog(null)}
+          label="Tutup bulan"
+          done={done}
+          save={(f) => dataService.closeMonth(year, month, value(f, 'note') || undefined)}
+        >
+          <p>Setelah ditutup, sesi, pembayaran, dan jadwal bulan ini terkunci. Perubahan hanya lewat adjustment.</p>
+          <label>
+            Catatan
+            <input name="note" />
+          </label>
+        </FormModal>
+      )}
+      {dialog === 'adjust' && data && <AdjustmentForm closings={data[1]} onClose={() => setDialog(null)} done={done} />}
     </section>
   );
 }
 
-function PaymentForm({ clients, month, done }: { clients: Client[]; month: string; done: () => void }) {
-  const [id] = useState(() => crypto.randomUUID());
-  const { busy, message, run } = useAction();
-
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    void run(async () => {
-      await dataService.recordPayment({
-        id,
-        client_id: String(f.get('client')),
-        billing_month: String(f.get('month')),
-        received_on: String(f.get('date')),
-        amount: Number(f.get('amount')),
-        method: f.get('method') as PaymentMethod,
-        note: String(f.get('note')).trim() || null,
-      });
-      done();
-    });
-  }
-
+function AdjustmentForm({ closings, onClose, done }: { closings: MonthClosing[]; onClose: () => void; done: () => void }) {
+  const id = useSubmissionId();
   return (
-    <form className="clinic-form" onSubmit={submit}>
+    <FormModal
+      title="Adjustment"
+      onClose={onClose}
+      done={done}
+      save={(f) =>
+        dataService.createAdjustment({
+          id,
+          referenced_month: value(f, 'month'),
+          target_type: value(f, 'target') as AdjustmentTarget,
+          target_id: null,
+          amount_delta: Number(value(f, 'amount')),
+          reason: value(f, 'reason'),
+        })
+      }
+    >
       <label>
-        Klien
-        <select name="client" defaultValue="" required>
-          <option value="">Pilih klien</option>
-          {clients.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
+        Bulan rujukan (sudah ditutup)
+        <select name="month" required>
+          {closings.map((c) => (
+            <option key={c.month} value={c.month}>
+              {c.month.slice(0, 7)}
             </option>
           ))}
         </select>
       </label>
       <label>
-        Bulan tagihan
-        <input name="month" type="month" required defaultValue={month} />
-      </label>
-      <label>
-        Tanggal diterima
-        <input name="date" type="date" required defaultValue={getTodayIsoDate()} />
-      </label>
-      <label>
-        Jumlah (Rp)
-        <input name="amount" type="number" required step="1" min="1" />
-      </label>
-      <label>
-        Metode
-        <select name="method">
-          {['tunai', 'transfer', 'lainnya'].map((m) => (
-            <option key={m}>{m}</option>
-          ))}
+        Target
+        <select name="target">
+          <option value="session">Sesi</option>
+          <option value="payment">Pembayaran</option>
+          <option value="package">Paket</option>
+          <option value="other">Lainnya</option>
         </select>
       </label>
       <label>
-        Catatan
-        <textarea name="note" />
+        Selisih nominal (Rp, boleh negatif)
+        <input type="number" name="amount" step={1} required />
       </label>
-      {message && <p role="alert">{message}</p>}
-      <button type="submit" className="primary" disabled={busy}>
-        Simpan pembayaran
-      </button>
-    </form>
+      <label>
+        Alasan
+        <textarea name="reason" required />
+      </label>
+    </FormModal>
   );
 }
 
-function VoidForm({ payment, done }: { payment: Payment; done: () => void }) {
-  const { busy, message, run } = useAction();
+function Ledger({ client, onClose }: { client: { id: string; name: string }; onClose: () => void }) {
+  const { data, feedback } = useResource(useCallback(() => dataService.getClientLedger(client.id), [client.id]));
   return (
-    <form
-      className="clinic-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const reason = String(new FormData(e.currentTarget).get('reason')).trim();
-        if (reason)
-          void run(async () => {
-            await dataService.voidPayment(payment.id, reason);
-            done();
-          });
-      }}
-    >
-      <label>
-        Alasan pembatalan
-        <input name="reason" required pattern=".*\S.*" />
-      </label>
-      {message && <p role="alert">{message}</p>}
-      <button type="submit" className="primary" disabled={busy}>
-        Konfirmasi pembatalan
-      </button>
-    </form>
+    <Modal title={`Buku besar · ${client.name}`} onClose={onClose}>
+      {feedback}
+      {data?.length === 0 && <NoRows />}
+      {data?.map((e) => (
+        <article key={`${e.kind}-${e.ref_id}`} className="clinic-item">
+          <strong>
+            {formatDateId(e.date)} · {e.description}
+          </strong>
+          <p>
+            Debit {rupiah(e.debit)} · Kredit {rupiah(e.credit)} · Saldo {rupiah(e.balance)}
+          </p>
+        </article>
+      ))}
+    </Modal>
+  );
+}
+
+export function PaymentsPage() {
+  const { year, month, picker } = usePeriod();
+  const { data, feedback } = useResource(
+    useCallback(
+      () => Promise.all([dataService.listPackagePayments({ year, month }), dataService.listClients()]),
+      [year, month],
+    ),
+  );
+  return (
+    <section className="clinic-page">
+      <Intro title="Pembayaran">
+        <p>Catat dan batalkan pembayaran dari Klien & Paket.</p>
+      </Intro>
+      {picker}
+      {feedback}
+      {data?.[0].length === 0 && <NoRows />}
+      {data?.[0].map((p) => (
+        <article key={p.id} className="clinic-item">
+          <strong>
+            {data[1].find((c) => c.id === p.client_id)?.name ?? 'Klien'} · {rupiah(p.amount)}
+          </strong>
+          <p>
+            {formatDateId(p.received_on)} · {p.method} · dibagi ke {p.allocations.length} paket
+            {p.voided_at ? ` · Dibatalkan: ${p.void_reason}` : ''}
+          </p>
+        </article>
+      ))}
+    </section>
   );
 }

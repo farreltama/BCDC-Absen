@@ -8,8 +8,8 @@ export interface NavPage {
 }
 
 const KEUANGAN_TABS = [
-  { id: 'pendapatan', label: 'Pendapatan Jasa' },
-  { id: 'spp', label: 'SPP / Uang Masuk' },
+  { id: 'laporan', label: 'Laporan' },
+  { id: 'pembayaran', label: 'Pembayaran' },
 ] as const;
 
 export const NAV: Record<UserRole, readonly NavPage[]> = {
@@ -22,6 +22,7 @@ export const NAV: Record<UserRole, readonly NavPage[]> = {
       tabs: [
         { id: 'kalender', label: 'Kalender' },
         { id: 'verifikasi', label: 'Perlu verifikasi' },
+        { id: 'hubungkan', label: 'Perlu dihubungkan' },
       ],
     },
     { id: 'keuangan', label: 'Keuangan', tabs: KEUANGAN_TABS },
@@ -45,14 +46,14 @@ const LEGACY: Partial<Record<UserRole, Record<string, string>>> = {
   admin: {
     rekap: 'dashboard',
     verifikasi: 'absensi/verifikasi',
-    pendapatan: 'keuangan/pendapatan',
-    spp: 'keuangan/spp',
+    pendapatan: 'keuangan/laporan',
+    spp: 'keuangan/pembayaran',
     database: 'pengaturan',
   },
   finance: {
     rekap: 'dashboard',
-    pendapatan: 'keuangan/pendapatan',
-    spp: 'keuangan/spp',
+    pendapatan: 'keuangan/laporan',
+    spp: 'keuangan/pembayaran',
   },
 };
 
