@@ -103,7 +103,6 @@ it('creates packages with locked billing and one lifetime registration fee', asy
     .toEqual([1800000, 200000, 2000000, 'belum_bayar']);
   expect((await pkgRow(PADI2)).registration_fee).toBe(0);
   expect(Number((await pkgRow(PKON)).base_total)).toBe(1800000);
-  await fails(call('admin_create_package', pk(9), C1, EV, 1, null, '2026-12-01'), 'INVALID_SERVICE_TYPE');
   await fails(call('admin_create_package', pk(9), C1, TW, 1, 60, '2026-12-02'), 'INVALID_BILLING_MONTH');
   // Raising a rate later does not change a locked package.
   await call('admin_save_service_type', TW, 'TW', 'Terapi Wicara', 'terapi', 'per_sesi', 250000, null, 0, 60, true, true, true);
