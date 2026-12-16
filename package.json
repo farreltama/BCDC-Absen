@@ -11,7 +11,8 @@
     "test": "vitest run",
     "check:fixture": "node scripts/check-billing-fixture.mjs",
     "check:fixture:required": "node scripts/check-billing-fixture.mjs --require",
-    "qa:confidentiality": "node scripts/confidentiality-check.mjs"
+    "qa:confidentiality": "node scripts/confidentiality-check.mjs",
+    "gen:types": "npx --yes supabase gen types typescript --local --schema public > src/types/database.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

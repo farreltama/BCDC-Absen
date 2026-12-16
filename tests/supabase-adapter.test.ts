@@ -38,65 +38,16 @@ const input = {
 it("uses Auth login then loads the active profile", async () => {
   const profile = { id: "therapist-a", role: "terapis", is_active: true };
   const { service, client, requests } = setup([profile]);
-  const login = vi
-    .spyOn(client.auth, "signInWithPassword")
-    .mockResolvedValue({
-      data: { user: { id: profile.id } },
-      error: null,
-    } as never);
+  const login = vi.spyOn(client.auth, "signInWithPassword").mockResolvedValue({
+    data: { user: { id: profile.id } },
+    error: null,
+  } as never);
   expect(await service.signIn(" Demo.Terapis ", "test-only")).toEqual(profile);
   expect(login).toHaveBeenCalledWith({
     email: usernameToEmail("demo.terapis"),
     password: "test-only",
   });
   expect(requests[0].url).toContain("is_active=eq.true");
-});
-
-it("inserts authenticated therapist and business columns only, leaving audit to DB", async () => {
-  const { service, requests } = setup([null, { ...input, status: "pending" }]);
-  expect((await service.submitSession(input)).wasDuplicate).toBe(false);
-  expect(requests[1].body).toEqual({
-    ...input,
-    therapist_id: "therapist-a",
-    attendance_code: "hadir",
-  });
-  expect(requests[1].method).toBe("POST");
-});
-
-it("retry reads corrected server result without overwriting or reinserting it", async () => {
-  const saved = { ...input, duration_minutes: 25, status: "verified" };
-  const { service, requests } = setup([saved]);
-  expect(await service.submitSession(input)).toEqual({
-    session: saved,
-    wasDuplicate: true,
-  });
-  expect(requests).toHaveLength(1);
-  expect(requests[0].method).toBe("GET");
-});
-
-it("passes the exact server version to correction and verification RPCs", async () => {
-  const { service, requests } = setup([{}, {}]);
-  const version = "2026-12-02T01:00:00.123456+00:00";
-  await service.correctSession({
-    session_id: input.id,
-    expected_updated_at: version,
-    therapist_id: "therapist-a",
-    client_id: input.client_id,
-    service_type_id: input.service_type_id,
-    service_date: input.service_date,
-    duration_minutes: 25,
-  });
-  await service.verifySession(input.id, version);
-  expect(requests[0].url).toContain("/rpc/admin_correct_session");
-  expect(requests[0].body).toMatchObject({
-    p_expected_updated_at: version,
-    p_duration_minutes: 25,
-  });
-  expect(requests[1].url).toContain("/rpc/admin_verify_session");
-  expect(requests[1].body).toEqual({
-    p_session_id: input.id,
-    p_expected_updated_at: version,
-  });
 });
 
 import {
@@ -109,7 +60,11 @@ import {
   isDeliveredCode,
   type AttendanceCode,
 } from "../src/types/domain";
-import { toFriendlyError } from "../src/services/errors";
+import {
+  isKnownError,
+  knownErrorCode,
+  toFriendlyError,
+} from "../src/services/errors";
 import { validateSupabaseConfiguration } from "../src/lib/supabaseConfig";
 import { createDemoDataService } from "../src/services/demoService";
 
@@ -168,25 +123,6 @@ it("validates account actions without carrying untrusted fields", () => {
   ).toThrow();
 });
 
-it("passes attendance and notes without accepting a caller price snapshot", async () => {
-  const { service, requests } = setup([{}]);
-  await service.correctSession({
-    session_id: "s1",
-    expected_updated_at: "version",
-    therapist_id: "t1",
-    ...input,
-    attendance_code: "hangus",
-    admin_note: "",
-    duration_minutes: 0,
-  });
-  expect(requests[0].body).toMatchObject({
-    p_attendance_code: "hangus",
-    p_admin_note: "",
-    p_duration_minutes: 0,
-  });
-  expect(requests[0].body).not.toHaveProperty("p_unit_price");
-});
-
 it("paginates notifications even when server pages are shorter than requested", async () => {
   const { service, requests } = setup([[{ id: "n1" }], [{ id: "n2" }], []]);
   expect(await service.listNotifications()).toEqual([
@@ -231,64 +167,6 @@ it("uses the Edge Function for account administration", async () => {
   ]);
 });
 
-it("records an admin session with UUID and returns saved retry state", async () => {
-  const saved = {
-    ...input,
-    status: "verified",
-    attendance_code: "hangus",
-    unit_price: 125000,
-  };
-  const { service, requests } = setup([null, saved, saved]);
-  expect(
-    await service.recordSession({
-      ...input,
-      therapist_id: "t1",
-      attendance_code: "hangus",
-      duration_minutes: 0,
-    }),
-  ).toEqual(saved);
-  expect(requests[1].body).toMatchObject({
-    p_session_id: input.id,
-    p_attendance_code: "hangus",
-    p_duration_minutes: 0,
-  });
-  expect(
-    await service.recordSession({
-      ...input,
-      therapist_id: "t1",
-      attendance_code: "hadir",
-    }),
-  ).toEqual(saved);
-  expect(requests).toHaveLength(3);
-});
-
-it("records payments by billing month and preserves a voided payment on retry", async () => {
-  const payment = {
-    id: "payment-1",
-    client_id: "c1",
-    billing_month: "2026-12",
-    received_on: "2027-01-03",
-    amount: 100000,
-    method: "transfer" as const,
-  };
-  const saved = { ...payment, billing_month: "2026-12-01" };
-  const voided = { ...saved, voided_at: "2027-01-04", void_reason: "Duplikat" };
-  const { service, requests } = setup([null, saved, voided, voided]);
-  await service.recordPayment(payment);
-  expect(requests[1].body).toMatchObject({
-    p_payment_id: payment.id,
-    p_billing_month: "2026-12-01",
-    p_received_on: "2027-01-03",
-  });
-  await service.voidPayment(payment.id, "Duplikat");
-  expect(requests[2].body).toEqual({
-    p_payment_id: payment.id,
-    p_reason: "Duplikat",
-  });
-  expect(await service.recordPayment(payment)).toEqual(voided);
-  expect(requests).toHaveLength(4);
-});
-
 it("ends a schedule by setting valid_to and exposes the frontend alias", async () => {
   const { service, requests } = setup([{ id: "j1" }, []]);
   await service.endClientSchedule("j1", "2026-12-31");
@@ -302,7 +180,10 @@ it("ends a schedule by setting valid_to and exposes the frontend alias", async (
 
 it.each([
   [{ code: "23505", message: "profiles_username_key" }, "Username sudah"],
-  [{ code: "23505", message: "clients_normalized_name_key" }, "Nama klien"],
+  [
+    { code: "23505", message: "clients_name_phone_key" },
+    "Klien dengan nama dan nomor telepon yang sama",
+  ],
   [
     { code: "23505", message: "service_types_normalized_name_key" },
     "Nama layanan",
@@ -324,39 +205,62 @@ it.each([
 
 it("validates frontend configuration and rejects privileged keys", () => {
   const url = { VITE_SUPABASE_URL: "https://example.supabase.co" };
+  const b64url = (value: string) =>
+    btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const jwt = (role: string, alg = "HS256", signature = "a".repeat(43)) =>
+    `${b64url(JSON.stringify({ alg, typ: "JWT" }))}.${b64url(JSON.stringify({ role }))}.${signature}`;
+  const accepts = (env: Record<string, string>) =>
+    expect(validateSupabaseConfiguration({ ...url, ...env })).toEqual([]);
+  const rejects = (env: Record<string, string>) =>
+    expect(validateSupabaseConfiguration({ ...url, ...env })).not.toEqual([]);
+
+  accepts({
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abcdefghijklmnopqrstu",
+  });
+  accepts({ VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon") });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: "sb_secret_abcdefghijklmnopqrstu" });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_short" });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: jwt("service_role") });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon", "none") });
+  rejects({
+    VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon", "HS256", "a".repeat(42)),
+  });
+  rejects({ VITE_SUPABASE_PUBLISHABLE_KEY: "header.payload.signature" });
+  rejects({
+    VITE_SUPABASE_URL: "http://remote.example.com",
+    VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
+  });
+  rejects({
+    VITE_SUPABASE_URL: "https://example.supabase.co/rest/v1",
+    VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
+  });
+  rejects({
+    VITE_SUPABASE_URL: "https://localhost",
+    VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
+  });
+});
+
+it("accepts local HTTP only when the caller opts in for development", () => {
+  const env = {
+    VITE_SUPABASE_URL: "http://127.0.0.1:54321",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abcdefghijklmnopqrstu",
+  };
+  expect(validateSupabaseConfiguration(env)).not.toEqual([]);
+  expect(validateSupabaseConfiguration(env, { allowLocalHttp: true })).toEqual(
+    [],
+  );
+});
+
+it("maps controlled business errors to stable codes for the UI", () => {
+  expect(knownErrorCode(new Error("SESSION_CONFLICT: stale"))).toBe(
+    "SESSION_CONFLICT",
+  );
   expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abcdefghijklmnop",
-    }),
-  ).toEqual([]);
-  expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_secret_abcdefghijklmnop",
-    }),
-  ).not.toEqual([]);
-  const jwt = (role: string) =>
-    `header.${btoa(JSON.stringify({ role }))}.signature`;
-  expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
-    }),
-  ).toEqual([]);
-  expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_PUBLISHABLE_KEY: jwt("service_role"),
-    }),
-  ).not.toEqual([]);
-  expect(
-    validateSupabaseConfiguration({
-      ...url,
-      VITE_SUPABASE_URL: "http://remote.example.com",
-      VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon"),
-    }),
-  ).not.toEqual([]);
+    isKnownError(new Error("SESSION_CONFLICT: stale"), "SESSION_CONFLICT"),
+  ).toBe(true);
+  expect(isKnownError(new Error("FORBIDDEN"), "SESSION_CONFLICT")).toBe(false);
+  expect(isKnownError(new Error("socket hang up"))).toBe(false);
+  expect(knownErrorCode({ message: "relation does not exist" })).toBeNull();
 });
 
 describe("demo phase 2 flows", () => {
@@ -513,26 +417,22 @@ function edgeSetup(
   };
   const caller = {
     auth: {
-      getUser: vi
-        .fn()
-        .mockResolvedValue({
-          data: { user: options.invalidToken ? null : { id: profile.id } },
-          error: null,
-        }),
+      getUser: vi.fn().mockResolvedValue({
+        data: { user: options.invalidToken ? null : { id: profile.id } },
+        error: null,
+      }),
     },
     from: vi.fn(() => callerQuery),
   };
   const adminQuery = {
     insert: vi.fn().mockReturnThis(),
     select: vi.fn().mockReturnThis(),
-    single: vi
-      .fn()
-      .mockResolvedValue({
-        data: options.insertFailure
-          ? null
-          : { id: "new-id", username: "new.user" },
-        error: options.insertFailure ? { code: "23505" } : null,
-      }),
+    single: vi.fn().mockResolvedValue({
+      data: options.insertFailure
+        ? null
+        : { id: "new-id", username: "new.user" },
+      error: options.insertFailure ? { code: "23505" } : null,
+    }),
   };
   const admin = {
     auth: {
@@ -540,11 +440,9 @@ function edgeSetup(
         createUser: vi
           .fn()
           .mockResolvedValue({ data: { user: { id: "new-id" } }, error: null }),
-        deleteUser: vi
-          .fn()
-          .mockResolvedValue({
-            error: options.rollbackFailure ? new Error("private") : null,
-          }),
+        deleteUser: vi.fn().mockResolvedValue({
+          error: options.rollbackFailure ? new Error("private") : null,
+        }),
         updateUserById: vi.fn().mockResolvedValue({ error: null }),
       },
     },
@@ -653,29 +551,6 @@ it("updates active status with caller identity so database admin protections app
   expect(callerQuery.update).toHaveBeenCalledWith({ is_active: false });
 });
 
-it("recovers a concurrent UUID payment insert without overwriting the winning row", async () => {
-  const saved = { id: "p1", amount: 100, voided_at: "2026-12-01" };
-  const { service, requests } = setup([
-    null,
-    new Response(JSON.stringify({ code: "23505", message: "duplicate key" }), {
-      status: 409,
-      headers: { "Content-Type": "application/json" },
-    }),
-    saved,
-  ]);
-  expect(
-    await service.recordPayment({
-      id: "p1",
-      client_id: "c1",
-      billing_month: "2026-12",
-      received_on: "2026-12-01",
-      amount: 200,
-      method: "tunai",
-    }),
-  ).toEqual(saved);
-  expect(requests.map((r) => r.method)).toEqual(["GET", "POST", "GET"]);
-});
-
 it("uses the exact unread count without downloading capped notification pages", async () => {
   const { service, requests } = setup([
     new Response(null, {
@@ -688,32 +563,6 @@ it("uses the exact unread count without downloading capped notification pages", 
   expect(requests[0].url).toContain("read_at=is.null");
 });
 
-it("hydrates new session fields while retaining legacy defaults", async () => {
-  const { service } = setup([
-    [
-      {
-        id: "s1",
-        attendance_code: "hutang",
-        unit_price: 150000,
-        admin_note: "Uji",
-      },
-      { id: "s2" },
-    ],
-    [],
-  ]);
-  const rows = await service.listSessions();
-  expect(rows[0]).toMatchObject({
-    attendance_code: "hutang",
-    unit_price: 150000,
-    admin_note: "Uji",
-  });
-  expect(rows[1]).toMatchObject({
-    attendance_code: "hadir",
-    unit_price: 0,
-    admin_note: null,
-  });
-});
-
 it("normalizes errors raised by paginated database reads", async () => {
   const { service } = setup([
     new Response(
@@ -724,4 +573,506 @@ it("normalizes errors raised by paginated database reads", async () => {
   await expect(service.listPayments()).rejects.toThrow(
     "Anda tidak memiliki izin",
   );
+});
+
+// ----------------------------------------------------------------- phase 3
+import {
+  BILLING_METHOD_NAMES,
+  THERAPIST_NOTIFICATION_COLUMNS,
+  THERAPIST_PACKAGE_COLUMNS,
+  THERAPIST_SERVICE_COLUMNS,
+  THERAPIST_SESSION_COLUMNS,
+  monthBounds,
+} from "../src/services/billingService";
+import { MONEY_FIELD_NAMES } from "../src/types/domain";
+import { containsMoney } from "../src/domain/privacy";
+
+function setupRoutes(routes: Record<string, unknown[]>) {
+  const requests: { url: string; body: unknown; method: string }[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = decodeURIComponent(String(input));
+    requests.push({
+      url,
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+      method: init?.method ?? "GET",
+    });
+    const key = Object.keys(routes).find((route) => url.includes(route));
+    const response = key ? routes[key].shift() : undefined;
+    if (response instanceof Response) return response;
+    return new Response(JSON.stringify(response ?? []), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+  const client = createClient("https://test.supabase.co", "public-test-key", {
+    global: { fetch },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  vi.spyOn(client.auth, "getUser").mockResolvedValue({
+    data: { user: { id: "therapist-a" } },
+    error: null,
+  } as never);
+  return { service: createSupabaseDataService(client), requests };
+}
+
+const errorResponse = (code: string, message: string, status = 400) =>
+  new Response(JSON.stringify({ code, message }), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+describe("phase 3 error messages", () => {
+  it.each([
+    ["DAILY_LIMIT", "2 jam"],
+    ["MIXED_SERVICE", "satu jenis layanan"],
+    ["QUOTA_EXHAUSTED", "Kuota paket"],
+    ["NO_ACTIVE_PACKAGE", "paket aktif"],
+    ["PACKAGE_INACTIVE", "Paket"],
+    ["ALLOCATION_MISMATCH", "pembagian"],
+    ["MONTH_CLOSED", "ditutup"],
+    ["REPLACES_REQUIRED", "Ganti"],
+    ["SESSION_NOT_PENDING", "diverifikasi"],
+    ["INVALID_OVERTIME", "konseling"],
+    ["DEMO_UNSUPPORTED", "mode demo"],
+  ])("maps %s without leaking the technical code", (code, fragment) => {
+    const friendly = toFriendlyError(new Error(`${code}: internal detail`));
+    expect(friendly).toContain(fragment);
+    expect(friendly).not.toContain(code);
+    expect(friendly).not.toContain("internal detail");
+  });
+  it("exposes stable codes for the UI", () => {
+    expect(knownErrorCode(new Error("MONTH_CLOSED: x"))).toBe("MONTH_CLOSED");
+  });
+});
+
+describe("phase 3 therapist privacy", () => {
+  it("keeps every therapist column list free of money fields", () => {
+    const columns = [
+      ...THERAPIST_SESSION_COLUMNS,
+      ...THERAPIST_PACKAGE_COLUMNS,
+      ...THERAPIST_SERVICE_COLUMNS,
+      ...THERAPIST_NOTIFICATION_COLUMNS,
+    ] as string[];
+    expect(
+      columns.filter((c) =>
+        (MONEY_FIELD_NAMES as readonly string[]).includes(c),
+      ),
+    ).toEqual([]);
+  });
+
+  it("selects explicit columns and drops money even if the server leaks it", async () => {
+    const leaked = {
+      id: "s1",
+      package_id: "p1",
+      duration_minutes: 60,
+      unit_price: 225000,
+      session_value: 225000,
+    };
+    const { service, requests } = setupRoutes({
+      therapist_sessions: [[leaked]],
+    });
+    const sessions = await service.listTherapistSessions({
+      year: 2027,
+      month: 1,
+    });
+    expect(requests[0].url).not.toContain("unit_price");
+    expect(requests[0].url).toContain("service_date=gte.2027-01-01");
+    expect(requests[0].url).toContain("service_date=lt.2027-02-01");
+    expect(sessions).toEqual([
+      { id: "s1", package_id: "p1", duration_minutes: 60 },
+    ]);
+    expect(containsMoney(sessions)).toBe(false);
+  });
+
+  it("strips money from therapist notifications and packages", async () => {
+    const { service } = setupRoutes({
+      notifications: [
+        [
+          {
+            id: "n1",
+            recipient_id: "therapist-a",
+            kind: "session_corrected",
+            payload: {
+              duration_minutes: 45,
+              after: { unit_price: 1, duration_minutes: 45 },
+            },
+            read_at: null,
+            created_at: "2027-01-01T00:00:00Z",
+            amount: 5,
+          },
+        ],
+      ],
+      therapist_packages: [
+        [{ id: "p1", quota: 8, remaining_quota: 5, effective_total: 2000000 }],
+      ],
+    });
+    const [notification] = await service.listTherapistNotifications();
+    expect(containsMoney(notification)).toBe(false);
+    expect(notification.payload).toEqual({
+      duration_minutes: 45,
+      after: { duration_minutes: 45 },
+    });
+    const [pkg] = await service.listTherapistPackages();
+    expect(containsMoney(pkg)).toBe(false);
+    expect(pkg.remaining_quota).toBe(5);
+  });
+});
+
+describe("phase 3 service calls", () => {
+  const submit = {
+    id: "11111111-1111-4111-8111-111111111111",
+    package_id: "p1",
+    client_id: "c1",
+    service_type_id: "sv1",
+    service_date: "2027-01-05",
+    duration_minutes: 60,
+  };
+
+  it("submits through the RPC with the client UUID", async () => {
+    const saved = {
+      ...submit,
+      status: "pending",
+      attendance_code: "hadir",
+      unit_price: 9,
+    };
+    const { service, requests } = setupRoutes({
+      "rpc/submit_session": [saved],
+    });
+    const result = await service.submitSessionV3(submit);
+    expect(result.wasDuplicate).toBe(false);
+    expect(containsMoney(result.session)).toBe(false);
+    const rpcCall = requests.find((r) => r.url.includes("rpc/submit_session"))!;
+    expect(rpcCall.body).toMatchObject({
+      p_session_id: submit.id,
+      p_package_id: "p1",
+      p_attendance_code: "hadir",
+      p_overtime_minutes: null,
+    });
+  });
+
+  it("retry reads the stored session without calling the RPC again", async () => {
+    const { service, requests } = setupRoutes({
+      therapist_sessions: [[{ ...submit, duration_minutes: 45 }]],
+    });
+    // maybeSingle expects one row object; PostgREST returns the object with the vnd header,
+    // here an array of one is rejected, so supply the object form via a Response.
+    const object = new Response(
+      JSON.stringify({ ...submit, duration_minutes: 45 }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+    const routed = setupRoutes({ therapist_sessions: [object as never] });
+    const result = await routed.service.submitSessionV3(submit);
+    expect(result).toMatchObject({
+      wasDuplicate: true,
+      session: { duration_minutes: 45 },
+    });
+    expect(routed.requests.some((r) => r.url.includes("rpc/"))).toBe(false);
+    void service;
+    void requests;
+  });
+
+  it("falls back to the stored row after a unique violation race", async () => {
+    const stored = new Response(
+      JSON.stringify({ ...submit, duration_minutes: 30 }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+    const { service } = setupRoutes({
+      therapist_sessions: [
+        new Response("null", {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }) as never,
+        stored as never,
+      ],
+      "rpc/submit_session": [
+        errorResponse("23505", "duplicate key value", 409) as never,
+      ],
+    });
+    const result = await service.submitSessionV3(submit);
+    expect(result.wasDuplicate).toBe(true);
+    expect(result.session.duration_minutes).toBe(30);
+  });
+
+  it("sends the exact version for verification and maps the conflict", async () => {
+    const version = "2027-01-06T01:00:00.123456+00:00";
+    const { service, requests } = setupRoutes({
+      "rpc/admin_verify_session": [
+        errorResponse("P0001", "SESSION_CONFLICT: stale") as never,
+      ],
+    });
+    const failure = await service
+      .verifySessionV3({
+        session_id: "s1",
+        expected_updated_at: version,
+        overtime_billed: true,
+      })
+      .catch((error) => error);
+    expect(requests[0].body).toEqual({
+      p_session_id: "s1",
+      p_expected_updated_at: version,
+      p_overtime_billed: true,
+    });
+    expect(toFriendlyError(failure)).toContain("Sesi telah diperbarui");
+  });
+
+  it("records a split payment with allocations and a stable UUID", async () => {
+    const payment = new Response(
+      JSON.stringify({ id: "pay-1", amount: 2000000, allocations: [] }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+    const { service, requests } = setupRoutes({
+      package_payments: [
+        new Response("null", {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }) as never,
+      ],
+      "rpc/record_package_payment": [payment as never],
+    });
+    await service.recordPackagePayment({
+      id: "pay-1",
+      client_id: "c1",
+      received_on: "2027-01-10",
+      amount: 2000000,
+      method: "transfer",
+      allocations: [
+        { package_id: "p1", amount: 1100000 },
+        { package_id: "p2", amount: 900000 },
+      ],
+    });
+    const call = requests.find((r) =>
+      r.url.includes("rpc/record_package_payment"),
+    )!;
+    expect(call.body).toMatchObject({
+      p_payment_id: "pay-1",
+      p_amount: 2000000,
+      p_allocations: [
+        { package_id: "p1", amount: 1100000 },
+        { package_id: "p2", amount: 900000 },
+      ],
+    });
+  });
+
+  it("assembles the attendance month without money and with the summary from SQL", async () => {
+    const { service } = setupRoutes({
+      therapist_packages: [[{ id: "p1", quota: 8, remaining_quota: 5 }]],
+      package_schedules: [
+        [{ id: "sc1", package_id: "p1", scheduled_date: "2027-01-05" }],
+      ],
+      therapist_sessions: [
+        [
+          { id: "s1", status: "pending", package_id: "p1" },
+          { id: "s2", status: "verified", package_id: null },
+        ],
+      ],
+      "rpc/report_attendance_summary": [
+        { month: "2027-01-01", rows: [], totals: { hadir: 0 } },
+      ],
+    });
+    const month = await service.getMonthlyAttendanceV3(2027, 1);
+    expect(month.pending_verification.map((s) => s.id)).toEqual(["s1"]);
+    expect(month.unlinked_sessions.map((s) => s.id)).toEqual(["s2"]);
+    expect(month.month).toBe("2027-01-01");
+    expect(containsMoney(month)).toBe(false);
+  });
+
+  it("computes month bounds across the year end", () => {
+    expect(monthBounds(2026, 12)).toEqual(["2026-12-01", "2027-01-01"]);
+    expect(monthBounds(2027, 2)).toEqual(["2027-02-01", "2027-03-01"]);
+  });
+
+  it("implements every declared phase 3 method", async () => {
+    const { service } = setupRoutes({});
+    for (const name of BILLING_METHOD_NAMES)
+      expect(typeof service[name], name).toBe("function");
+  });
+});
+
+describe("phase 3 demo mode is frozen", () => {
+  it("rejects phase 3 methods with a clear Indonesian message", async () => {
+    const demo = createDemoDataService();
+    for (const name of BILLING_METHOD_NAMES) {
+      const failure = await (demo[name] as () => Promise<unknown>)().catch(
+        (e) => e,
+      );
+      expect(toFriendlyError(failure), name).toBe(
+        "Fitur ini tidak tersedia di mode demo.",
+      );
+    }
+  });
+});
+
+describe("admin-users function with phase 3 roles", () => {
+  it("accepts a finance account and the combined therapist and psychologist title", () => {
+    expect(
+      validateAdminUserAction({
+        action: "create_account",
+        username: "kasir.satu",
+        password: "password-ok-1",
+        display_name: "Kasir Satu",
+        role: "finance",
+        job_title: "Finance",
+      }),
+    ).toMatchObject({
+      role: "finance",
+      job_title: "Finance",
+      discipline: null,
+    });
+    expect(
+      validateAdminUserAction({
+        action: "create_account",
+        username: "dina.psi",
+        password: "password-ok-1",
+        display_name: "Dina",
+        role: "terapis",
+        job_title: "Terapis & Psikolog",
+        discipline: "Psikologi",
+      }),
+    ).toMatchObject({ role: "terapis", job_title: "Terapis & Psikolog" });
+  });
+});
+
+describe("phase 3 database contract", () => {
+  const ok = (body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  it.each([
+    "submitSession",
+    "correctSession",
+    "recordSession",
+    "recordPayment",
+    "getMonthlyRevenue",
+    "getMonthlyPaymentSummary",
+  ] as const)(
+    "refuses the retired %s path without any request",
+    async (name) => {
+      const { service, requests } = setupRoutes({});
+      const call = service[name] as (...args: unknown[]) => Promise<unknown>;
+      await expect(call({}, 1)).rejects.toThrow(
+        "Fitur versi lama sudah diganti",
+      );
+      expect(requests).toHaveLength(0);
+    },
+  );
+
+  it("still verifies through the RPC with the exact version", async () => {
+    const { service, requests } = setupRoutes({});
+    await service.verifySession("s1", "v1");
+    expect(requests[0].url).toContain("rpc/admin_verify_session");
+    expect(requests[0].body).toEqual({
+      p_session_id: "s1",
+      p_expected_updated_at: "v1",
+    });
+  });
+
+  it("lists legacy sessions from the money-free view with names", async () => {
+    const { service, requests } = setupRoutes({
+      therapist_sessions: [
+        [
+          {
+            id: "s1",
+            client_id: "c1",
+            therapist_id: "t1",
+            submitted_by: "t1",
+            service_type_id: "v1",
+          },
+        ],
+      ],
+      "profiles?": [[{ id: "t1", display_name: "Terapis Uji" }]],
+      "clients?": [[{ id: "c1", name: "Klien Uji" }]],
+      "therapist_service_types?": [[{ id: "v1", name: "Wicara" }]],
+    });
+    const [row] = await service.listSessions();
+    expect(row).toMatchObject({
+      therapist_name: "Terapis Uji",
+      client_name: "Klien Uji",
+      service_type_name: "Wicara",
+    });
+    expect(requests.some((r) => r.url.includes("unit_price"))).toBe(false);
+    expect(requests.some((r) => r.url.includes("/sessions?"))).toBe(false);
+  });
+
+  it("reads admin sessions from admin_sessions", async () => {
+    const { service, requests } = setupRoutes({});
+    await service.listAdminSessions();
+    expect(requests[0].url).toContain("/admin_sessions?");
+  });
+
+  it("reads services from service_catalog and writes only through the RPC", async () => {
+    const current = {
+      id: "v1",
+      code: "E",
+      name: "Evaluasi",
+      category: "evaluasi",
+      billing_unit: "per_sesi",
+      rate: 275000,
+      consumes_quota: false,
+      billable: true,
+      is_active: true,
+    };
+    const { service, requests } = setupRoutes({
+      service_catalog: [ok(current) as never],
+      "rpc/admin_save_service_type": [ok(current) as never],
+    });
+    await service.updateServiceCatalogItem("v1", { is_active: false });
+    expect(requests[1].body).toMatchObject({
+      p_id: "v1",
+      p_rate: 275000,
+      p_consumes_quota: false,
+      p_billable: true,
+      p_is_active: false,
+    });
+    expect(
+      requests.filter((r) => r.method !== "GET").map((r) => r.url),
+    ).toEqual([expect.stringContaining("rpc/admin_save_service_type")]);
+  });
+
+  it("uses clinic_settings.id and passes the optional effective month", async () => {
+    const { service, requests } = setupRoutes({
+      clinic_settings: [ok({ registration_fee: 1 }) as never],
+      adjustments: [ok(null) as never],
+    });
+    await service.updateClinicSettings({ registration_fee: 1 });
+    expect(requests[0].url).toContain("id=eq.true");
+    await service.createAdjustment({
+      id: "a1",
+      referenced_month: "2027-01-01",
+      target_type: "other",
+      target_id: null,
+      amount_delta: -1,
+      reason: "Uji",
+    });
+    const call = requests.find((r) => r.url.includes("rpc/"))!;
+    expect(call.body).toMatchObject({ p_effective_month: null });
+  });
+
+  it.each([
+    "INVALID_QUOTA",
+    "SCHEDULE_NOT_FOUND",
+    "CROSS_MONTH_CORRECTION",
+    "MONTH_NOT_ENDED",
+    "MONTH_HAS_PENDING",
+    "MONTH_NOT_CLOSED",
+    "ADJUSTMENT_REASON_REQUIRED",
+    "INVALID_ADJUSTMENT",
+    "GANTI_NOT_LINKED",
+    "THERAPIST_RESIGNED",
+  ])("maps %s to stable Indonesian text", (code) => {
+    const friendly = toFriendlyError(new Error(`${code}: detail`));
+    expect(friendly).not.toContain(code);
+    expect(friendly).not.toContain("Proses gagal");
+    expect(toFriendlyError(new Error(friendly))).toBe(friendly);
+  });
 });

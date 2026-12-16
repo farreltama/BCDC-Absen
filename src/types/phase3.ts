@@ -1,0 +1,460 @@
+// Phase 3 domain types (docs/PHASE3_SPEC.md). Re-exported from ./domain.
+// Types prefixed "Therapist" are what the therapist role may receive: they must never carry money.
+import type { AttendanceCode, PaymentMethod, SessionStatus } from "./domain";
+
+// ---------------------------------------------------------------- money guard
+
+/** Every field name that carries a Rupiah amount. Therapist-facing payloads must contain none of them. */
+export const MONEY_FIELD_NAMES = [
+  "unit_price",
+  "price_per_session",
+  "rate",
+  "overtime_rate_per_minute",
+  "registration_fee",
+  "base_total",
+  "overtime_total",
+  "overtime_charge",
+  "effective_total",
+  "paid_total",
+  "remaining_billing",
+  "session_value",
+  "billed_duration_minutes",
+  "overtime_billed",
+  "amount",
+  "amount_delta",
+  "cash_in",
+  "recognized",
+  "receivable",
+  "deferred",
+  "debit",
+  "credit",
+  "balance",
+  "payment_status",
+] as const;
+
+export type MoneyFieldName = (typeof MONEY_FIELD_NAMES)[number];
+
+/** Compile-time guard: fails the build if T has any money field. */
+export type NoMoney<T> =
+  Extract<keyof T, MoneyFieldName> extends never ? T : never;
+
+// ------------------------------------------------------------------- services
+
+export type ServiceCategory = "terapi" | "konseling" | "evaluasi";
+export type BillingUnit = "per_sesi" | "per_jam" | "per_menit";
+
+/** Money-free service data. Safe for therapists. */
+export interface TherapistServiceInfo {
+  id: string;
+  code: string;
+  name: string;
+  category: ServiceCategory;
+  billing_unit: BillingUnit;
+  standard_duration_minutes: number | null;
+  /** A7: Evaluasi does not consume package quota by default. */
+  consumes_quota: boolean;
+  is_active: boolean;
+}
+
+/** Admin and finance only. */
+export interface ServiceCatalogItem extends TherapistServiceInfo {
+  rate: number;
+  overtime_rate_per_minute: number | null;
+  tolerance_minutes: number;
+  /** A7: whether the service is billed separately. */
+  billable: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ServiceCatalogInput {
+  code: string;
+  name: string;
+  category: ServiceCategory;
+  billing_unit: BillingUnit;
+  rate: number;
+  overtime_rate_per_minute?: number | null;
+  tolerance_minutes?: number;
+  standard_duration_minutes?: number | null;
+  consumes_quota?: boolean;
+  billable?: boolean;
+}
+
+/** Clinic settings (admin, finance). Values are editable, never hard-coded. */
+export interface ClinicSettings {
+  registration_fee: number;
+  /** Evaluation every N sessions; null disables the reminder. */
+  evaluation_interval_sessions: number | null;
+}
+
+// -------------------------------------------------------------------- clients
+
+export interface ClientInput {
+  name: string;
+  parent_phone: string;
+  registered_on?: string;
+}
+
+// ------------------------------------------------------------------- packages
+
+export type PackageStatus = "aktif" | "selesai" | "dihentikan";
+export type PackagePaymentStatus = "belum_bayar" | "cicilan" | "lunas";
+
+/** Money-free package data. Safe for therapists (quota and remaining are allowed). */
+export interface TherapistPackage {
+  id: string;
+  client_id: string;
+  service_type_id: string;
+  quota: number;
+  remaining_quota: number;
+  duration_minutes: number | null;
+  start_month: string; // YYYY-MM-01
+  status: PackageStatus;
+  stopped_on: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PackageBilling {
+  unit_rate: number;
+  overtime_rate_per_minute: number | null;
+  tolerance_minutes: number;
+  registration_fee: number;
+  base_total: number;
+  overtime_total: number;
+  effective_total: number;
+  paid_total: number;
+  remaining_billing: number;
+  payment_status: PackagePaymentStatus;
+}
+
+/** Admin and finance. */
+export interface ClientPackage extends TherapistPackage, PackageBilling {}
+
+export interface CreatePackageInput {
+  id: string; // client-generated UUID
+  client_id: string;
+  service_type_id: string;
+  quota: number;
+  duration_minutes?: number | null;
+  start_month: string;
+}
+
+export interface StopPackageInput {
+  package_id: string;
+  stopped_on: string;
+  expected_updated_at: string;
+}
+
+// ------------------------------------------------------------------ schedules
+
+export interface PackageScheduleEntry {
+  id: string;
+  package_id: string;
+  scheduled_date: string;
+  therapist_id: string;
+  duration_minutes: number;
+  moved_from_date: string | null;
+  moved_by: string | null;
+  moved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PackageScheduleInput {
+  id: string;
+  package_id: string;
+  scheduled_date: string;
+  therapist_id: string;
+  duration_minutes: number;
+}
+
+export interface BulkScheduleInput {
+  package_id: string;
+  therapist_id: string;
+  duration_minutes: number;
+  dates: string[];
+}
+
+export interface MoveScheduleInput {
+  schedule_id: string;
+  new_date: string;
+  expected_updated_at: string;
+}
+
+// ------------------------------------------------------------------- sessions
+
+/** Therapist-safe session. */
+export interface TherapistSession {
+  id: string;
+  therapist_id: string;
+  client_id: string;
+  package_id: string | null;
+  service_type_id: string;
+  service_date: string;
+  attendance_code: AttendanceCode;
+  /** Actual duration, basis of therapist working hours. */
+  duration_minutes: number;
+  scheduled_duration_minutes: number | null;
+  overtime_minutes: number | null;
+  replaces_session_id: string | null;
+  admin_note: string | null;
+  status: SessionStatus;
+  deleted_at: string | null;
+  /** The therapist's first report is kept forever (used by the Selisih Terapis report). */
+  reported_attendance_code: AttendanceCode | null;
+  reported_duration_minutes: number | null;
+  submitted_by: string;
+  created_at: string;
+  updated_at: string;
+  updated_by: string;
+  verified_by: string | null;
+  verified_at: string | null;
+}
+
+/** Admin and finance session, with money. */
+export interface AdminSession extends TherapistSession {
+  unit_price: number;
+  billed_duration_minutes: number;
+  overtime_billed: boolean;
+  session_value: number;
+}
+
+export interface SubmitSessionV3Input {
+  id: string; // client-generated UUID for idempotency
+  package_id: string;
+  client_id: string;
+  service_type_id: string;
+  service_date: string;
+  duration_minutes: number;
+  attendance_code?: "hadir" | "ganti";
+  /** Counselling only: extra minutes, without any amount. */
+  overtime_minutes?: number | null;
+  /** Required for Ganti. */
+  replaces_session_id?: string | null;
+}
+
+export interface UpdatePendingSessionInput {
+  session_id: string;
+  expected_updated_at: string;
+  service_date: string;
+  duration_minutes: number;
+  attendance_code?: "hadir" | "ganti";
+  overtime_minutes?: number | null;
+  replaces_session_id?: string | null;
+}
+
+export interface DeletePendingSessionInput {
+  session_id: string;
+  expected_updated_at: string;
+}
+
+export interface AdminRecordSessionV3Input {
+  id: string;
+  package_id: string;
+  therapist_id: string;
+  client_id: string;
+  service_type_id: string;
+  service_date: string;
+  duration_minutes: number;
+  attendance_code: AttendanceCode;
+  overtime_minutes?: number | null;
+  overtime_billed?: boolean;
+  replaces_session_id?: string | null;
+  admin_note?: string | null;
+}
+
+export interface AdminCorrectSessionV3Input {
+  session_id: string;
+  expected_updated_at: string;
+  therapist_id: string;
+  package_id: string | null;
+  service_type_id: string;
+  service_date: string;
+  duration_minutes: number;
+  attendance_code?: AttendanceCode;
+  overtime_minutes?: number | null;
+  overtime_billed?: boolean;
+  replaces_session_id?: string | null;
+  admin_note?: string | null;
+}
+
+export interface VerifySessionV3Input {
+  session_id: string;
+  expected_updated_at: string;
+  overtime_billed?: boolean;
+}
+
+export interface LinkSessionToPackageInput {
+  session_id: string;
+  expected_updated_at: string;
+  package_id: string;
+}
+
+// ------------------------------------------------------------------- payments
+
+export interface PaymentAllocation {
+  package_id: string;
+  amount: number;
+}
+
+export interface RecordPackagePaymentInput {
+  id: string; // client-generated UUID for idempotency
+  client_id: string;
+  received_on: string;
+  amount: number;
+  method: PaymentMethod;
+  note?: string | null;
+  allocations: PaymentAllocation[];
+}
+
+export interface PackagePayment extends RecordPackagePaymentInput {
+  recorded_by: string;
+  created_at: string;
+  updated_at: string;
+  voided_at: string | null;
+  voided_by: string | null;
+  void_reason: string | null;
+}
+
+// ----------------------------------------------------- closing and adjustment
+
+export interface MonthClosing {
+  month: string; // YYYY-MM-01
+  closed_at: string;
+  closed_by: string;
+  note: string | null;
+}
+
+export type AdjustmentTarget = "session" | "payment" | "package" | "other";
+
+export interface CreateAdjustmentInput {
+  id: string;
+  referenced_month: string; // closed month
+  target_type: AdjustmentTarget;
+  target_id: string | null;
+  amount_delta: number;
+  reason: string;
+  /** Open month that receives the correction; omitted = current month (Asia/Jakarta). */
+  effective_month?: string | null;
+}
+
+export interface Adjustment extends CreateAdjustmentInput {
+  effective_month: string; // current open month (A8)
+  package_id: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+// -------------------------------------------------------------------- reports
+
+/** Four finance KPIs of R10, summed per package. */
+export interface AccrualSummary {
+  month: string;
+  cash_in: number;
+  recognized: number;
+  receivable: number;
+  deferred: number;
+}
+
+export interface PackageLedgerRow extends AccrualSummary {
+  package_id: string;
+  client_id: string;
+  client_name: string;
+  service_type_id: string;
+  remaining_billing: number;
+  remaining_quota: number;
+}
+
+export interface MonthlyFinanceReport {
+  month: string;
+  closed: boolean;
+  summary: AccrualSummary;
+  packages: PackageLedgerRow[];
+}
+
+export type LedgerEntryKind =
+  "registrasi" | "sesi" | "overtime" | "pembayaran" | "void" | "adjustment";
+
+export interface ClientLedgerEntry {
+  date: string;
+  kind: LedgerEntryKind;
+  package_id: string | null;
+  description: string;
+  debit: number;
+  credit: number;
+  balance: number;
+  ref_id: string;
+}
+
+export interface AttendanceSummaryRow {
+  therapist_id: string;
+  therapist_name: string;
+  client_id: string;
+  client_name: string;
+  package_id: string;
+  hadir: number;
+  izin: number;
+  ganti: number;
+  hutang: number;
+  hangus: number;
+  quota: number;
+  /** Cumulative: quota minus quota-consuming sessions up to the end of the month. */
+  remaining: number;
+}
+
+export interface AttendanceSummary {
+  month: string;
+  rows: AttendanceSummaryRow[];
+  totals: Omit<
+    AttendanceSummaryRow,
+    | "therapist_id"
+    | "therapist_name"
+    | "client_id"
+    | "client_name"
+    | "package_id"
+  >;
+}
+
+/** Admin and finance attendance month (the summary report rejects therapists). No money. */
+export interface MonthlyAttendanceV3 {
+  month: string;
+  packages: TherapistPackage[];
+  schedules: PackageScheduleEntry[];
+  sessions: TherapistSession[];
+  pending_verification: TherapistSession[];
+  unlinked_sessions: TherapistSession[];
+  summary: AttendanceSummary;
+}
+
+// -------------------------------------------------------------- notifications
+
+export interface TherapistNotification {
+  id: string;
+  recipient_id: string;
+  session_id: string | null;
+  kind: "session_corrected" | "session_verified" | "session_deleted";
+  /** Never contains money. */
+  payload: Record<string, string | number | boolean | null>;
+  created_at: string;
+  read_at: string | null;
+}
+
+// ---------------------------------------------------- compile-time money guard
+
+type AssertNoMoney<T extends never> = T;
+export type _TherapistServiceHasNoMoney = AssertNoMoney<
+  Extract<keyof TherapistServiceInfo, MoneyFieldName>
+>;
+export type _TherapistPackageHasNoMoney = AssertNoMoney<
+  Extract<keyof TherapistPackage, MoneyFieldName>
+>;
+export type _TherapistSessionHasNoMoney = AssertNoMoney<
+  Extract<keyof TherapistSession, MoneyFieldName>
+>;
+export type _TherapistNotificationHasNoMoney = AssertNoMoney<
+  Extract<keyof TherapistNotification, MoneyFieldName>
+>;
+export type _MonthlyAttendanceHasNoMoney = AssertNoMoney<
+  Extract<keyof MonthlyAttendanceV3, MoneyFieldName>
+>;
