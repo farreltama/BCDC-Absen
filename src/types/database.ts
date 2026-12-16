@@ -1,5 +1,5 @@
-// Placeholder written from supabase/README.md "Fase 3 (0004)".
-// `npm run gen:types` overwrites this file with the generated schema once 0004 is available.
+// Placeholder written from supabase/README.md "Fase 3 (0004): kontrak final".
+// `npm run gen:types` overwrites this file with the generated schema against a running local stack.
 export type Database = {
   public: {
     Tables: {
@@ -28,6 +28,7 @@ export type Database = {
       admin_sessions: unknown;
     };
     Functions: {
+      assert_active_account: unknown;
       admin_save_service_type: unknown;
       admin_create_package: unknown;
       admin_stop_package: unknown;
