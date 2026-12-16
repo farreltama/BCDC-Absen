@@ -17,7 +17,9 @@ const categories: Record<ServiceCategory, string> = { terapi: 'Terapi', konselin
 type Editor =
   | { kind: 'service'; row?: ServiceCatalogItem }
   | { kind: 'profile'; row?: Profile }
-  | { kind: 'password' | 'active'; row: Profile };
+  | { kind: 'password' | 'active' | 'resign'; row: Profile };
+
+const working = (p: Profile) => p.is_active && p.employment_status !== 'resign';
 
 export function SettingsPage() {
   const [tab, setTab] = useState<string>('layanan');
@@ -92,7 +94,7 @@ export function SettingsPage() {
               <p>
                 {p.username ?? '-'} · {p.role}
                 {p.job_title ? ` · ${p.job_title}` : ''}
-                {p.discipline ? ` · ${p.discipline}` : ''} · {p.is_active ? 'Aktif' : p.role === 'terapis' ? 'Resign' : 'Nonaktif'}
+                {p.discipline ? ` · ${p.discipline}` : ''} · {p.employment_status === 'resign' ? `Resign ${p.resigned_on ?? ''}` : working(p) ? 'Aktif' : 'Nonaktif'}
               </p>
               <div className="actions">
                 <button type="button" onClick={() => edit({ kind: 'profile', row: p })}>
@@ -101,8 +103,13 @@ export function SettingsPage() {
                 <button type="button" onClick={() => edit({ kind: 'password', row: p })}>
                   Reset sandi
                 </button>
+                {p.role === 'terapis' && p.employment_status !== 'resign' && (
+                  <button type="button" onClick={() => edit({ kind: 'resign', row: p })}>
+                    Resign
+                  </button>
+                )}
                 <button type="button" onClick={() => edit({ kind: 'active', row: p })}>
-                  {p.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                  {working(p) ? 'Nonaktifkan' : 'Aktifkan'}
                 </button>
               </div>
             </article>
@@ -210,15 +217,37 @@ export function SettingsPage() {
           </label>
         </FormModal>
       )}
+      {editor?.kind === 'resign' && (
+        <FormModal
+          title={`Resign · ${editor.row.display_name}`}
+          onClose={() => edit(null)}
+          done={done}
+          label="Simpan resign"
+          save={(f) =>
+            dataService.updateProfile(editor.row.id, { employment_status: 'resign', resigned_on: value(f, 'date') })
+          }
+        >
+          <p>Terapis tidak akan bisa masuk portal. Riwayat sesinya tetap tersimpan.</p>
+          <label>
+            Tanggal resign
+            <input type="date" name="date" required />
+          </label>
+        </FormModal>
+      )}
       {editor?.kind === 'active' && (
         <FormModal
-          title={`${editor.row.is_active ? 'Nonaktifkan' : 'Aktifkan'} · ${editor.row.display_name}`}
+          title={`${working(editor.row) ? 'Nonaktifkan' : 'Aktifkan'} · ${editor.row.display_name}`}
           onClose={() => edit(null)}
           done={done}
           label="Ya, lanjutkan"
-          save={() => dataService.setActive(editor.row.id, !editor.row.is_active)}
+          save={() =>
+            // Mengaktifkan kembali terapis resign juga memulihkan status kepegawaiannya.
+            editor.row.employment_status === 'resign'
+              ? dataService.updateProfile(editor.row.id, { is_active: true, employment_status: 'aktif', resigned_on: null })
+              : dataService.setActive(editor.row.id, !editor.row.is_active)
+          }
         >
-          <p>{editor.row.is_active ? 'Akun ini tidak akan bisa masuk portal lagi.' : 'Akun ini bisa masuk portal kembali.'}</p>
+          <p>{working(editor.row) ? 'Akun ini tidak akan bisa masuk portal lagi.' : 'Akun ini bisa masuk portal kembali.'}</p>
         </FormModal>
       )}
     </section>

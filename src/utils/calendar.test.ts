@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AttendanceSummaryRow, PackageScheduleEntry, TherapistPackage, TherapistSession } from '../types/domain';
-import { cellsByPackage, datesForWeekday, matchesPackageFilter, monthColumns, packageCounts, packagesForSession, replaceable, summaryTotals, visiblePackages } from './calendar';
+import { cellsByPackage, datesForWeekday, matchesPackageFilter, monthColumns, packageCounts, packagesForSession, replaceable, sessionChanges, summaryTotals, visiblePackages } from './calendar';
 
 const pkg = (id: string, start: string, remaining: number, status: TherapistPackage['status'] = 'aktif') =>
   ({ id, start_month: start, remaining_quota: remaining, status }) as TherapistPackage;
@@ -35,6 +35,12 @@ describe('kalender', () => {
     const list = [pkg('aktif', '2027-01-01', 3), pkg('habis', '2027-01-01', 0), pkg('selesai', '2027-01-01', 0, 'selesai'), pkg('stop', '2027-01-01', 2, 'dihentikan')].map((p) => ({ ...p, client_id: 'c' }));
     expect(packagesForSession(list, 'c', false).map((p) => p.id)).toEqual(['aktif']);
     expect(packagesForSession(list, 'c', true).map((p) => p.id)).toEqual(['aktif', 'habis', 'selesai']);
+  });
+
+  it('notifikasi menampilkan perubahan sebelum → sesudah', () => {
+    const row = { service_date: '2027-01-04', client_id: 'c', duration_minutes: 60, attendance_code: 'hadir' };
+    expect(sessionChanges({ before: row, after: { ...row, duration_minutes: 45 } }, () => 'Adi')).toEqual(['2027-01-04 · Adi', 'Durasi (menit): 60 → 45']);
+    expect(sessionChanges({}, String)).toEqual([]);
   });
 
   it('total ringkasan per terapis, sisa dihitung sekali per paket', () => {

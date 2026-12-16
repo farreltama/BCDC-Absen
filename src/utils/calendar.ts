@@ -130,3 +130,24 @@ export function packagesForSession<T extends TherapistPackage>(packages: T[], cl
     (p) => p.client_id === clientId && (evaluation ? p.status !== 'dihentikan' : p.status === 'aktif' && p.remaining_quota > 0),
   );
 }
+
+/** Perubahan sebelum → sesudah pada payload notifikasi ({ before, after } berisi baris sesi). */
+export function sessionChanges(payload: Record<string, unknown>, names: (id: string) => string): string[] {
+  const before = (payload.before ?? null) as Record<string, unknown> | null;
+  const after = (payload.after ?? null) as Record<string, unknown> | null;
+  if (!after) return [];
+  const fields: [string, string, (v: unknown) => string][] = [
+    ['service_date', 'Tanggal', String],
+    ['client_id', 'Klien', (v) => names(String(v))],
+    ['service_type_id', 'Layanan', (v) => names(String(v))],
+    ['duration_minutes', 'Durasi (menit)', String],
+    ['overtime_minutes', 'Kelebihan (menit)', String],
+    ['attendance_code', 'Kode', (v) => codeLabels[v as AttendanceCode] ?? String(v)],
+  ];
+  const show = (v: unknown, format: (v: unknown) => string) => (v === null || v === undefined ? '-' : format(v));
+  const changes = fields
+    .filter(([key]) => before && before[key] !== after[key])
+    .map(([key, label, format]) => `${label}: ${show(before![key], format)} → ${show(after[key], format)}`);
+  const context = [after.service_date, after.client_id ? names(String(after.client_id)) : null].filter(Boolean).join(' · ');
+  return context ? [context, ...changes] : changes;
+}

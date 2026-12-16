@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { dataService } from '../services/dataService';
 import { Intro, NoRows, useAction, useResource } from '../components/Clinic';
 import type { TherapistNotification } from '../types/domain';
+import { sessionChanges } from '../utils/calendar';
 import { formatDateId } from '../utils/recap';
 
 const titles: Record<TherapistNotification['kind'], string> = {
@@ -11,7 +12,15 @@ const titles: Record<TherapistNotification['kind'], string> = {
 };
 
 export function NotificationsPage({ onReadChange }: { onReadChange?: () => void }) {
-  const { data, feedback, reload } = useResource(useCallback(() => dataService.listTherapistNotifications(), []));
+  const { data: loaded, feedback, reload } = useResource(
+    useCallback(
+      () =>
+        Promise.all([dataService.listTherapistNotifications(), dataService.listClients(), dataService.listTherapistServices()]),
+      [],
+    ),
+  );
+  const [data, clients, services] = loaded ?? [undefined, [], []];
+  const name = (id: string) => clients.find((c) => c.id === id)?.name ?? services.find((s) => s.id === id)?.name ?? '-';
   const { run, busy, message } = useAction();
   const unread = data?.filter((n) => !n.read_at).map((n) => n.id) ?? [];
   const mark = (ids: string[]) =>
@@ -40,13 +49,9 @@ export function NotificationsPage({ onReadChange }: { onReadChange?: () => void 
             {n.read_at ? '' : ' · baru'}
           </strong>
           <p>{formatDateId(n.created_at.slice(0, 10))}</p>
-          {Object.entries(n.payload)
-            .filter(([key, v]) => v !== null && !/(^|_)id$/.test(key))
-            .map(([key, v]) => (
-              <p key={key}>
-                {key.replace(/_/g, ' ')}: {String(v)}
-              </p>
-            ))}
+          {sessionChanges(n.payload, name).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
           {!n.read_at && (
             <div className="actions">
               <button type="button" disabled={busy} onClick={() => mark([n.id])}>
