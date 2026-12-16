@@ -109,7 +109,6 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
               </p>
               <p>
                 Tagihan {rupiah(p.effective_total)} · Terbayar {rupiah(p.paid_total)} · Sisa tagihan {rupiah(p.remaining_billing)}
-                {p.evaluation_total ? ` · termasuk Evaluasi ${rupiah(p.evaluation_total)}` : ''}
               </p>
               <p>
                 Pembayaran: <strong>{paymentLabels[p.payment_status]}</strong> · Paket: <strong>{packageLabels[p.status]}</strong>
