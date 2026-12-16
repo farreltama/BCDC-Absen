@@ -1,5 +1,16 @@
 # Keputusan lanjutan untuk BCDC
 
+> **Digantikan sebagian oleh Fase 3.** Acuan yang berlaku adalah [PHASE3_SPEC.md](PHASE3_SPEC.md) (disetujui 14 Des 2026). Bila bertentangan, Fase 3 yang menang. Pertanyaan yang masih terbuka dipindah ke [PHASE3_DECISIONS.md](PHASE3_DECISIONS.md).
+>
+> Bagian yang **tidak berlaku lagi**:
+>
+> - **Hutang** tidak lagi dihitung sebagai sesi terlaksana atau pendapatan. Hutang adalah kewajiban klinik memberi sesi pengganti (R5).
+> - **Jadwal awal mingguan berulang** (`client_schedules`, `valid_from`/`valid_to`) diganti jadwal **tanggal spesifik per paket** (R4).
+> - **Tanpa batas harian** diganti batas **maks. 120 menit dan satu jenis layanan per klien per hari** (R6).
+> - **Sesi terverifikasi hanya-baca** diganti: boleh dikoreksi sampai bulannya di-closing, lalu lewat adjustment (R13).
+> - **Pembayaran per klien dan bulan tagihan** (Nilai Jasa − Uang Masuk) diganti pembayaran **per paket** dan akrual Kas Masuk, Pendapatan Diakui, Piutang, Diterima di Muka (R9–R10).
+> - **Nominal yang terbaca terapis** (harga layanan, `unit_price`) dilarang. Terapis tidak melihat nominal apa pun (R12).
+
 Pegangan pada kolom tengah dapat dipakai untuk demo. Keputusan final bagian A tetap berlaku sampai BCDC menyetujui revisi. [Spesifikasi bersama](PHASE2_SPEC.md)
 
 | Pertanyaan untuk klinik | Rekomendasi sementara | Dampak jika diubah |
