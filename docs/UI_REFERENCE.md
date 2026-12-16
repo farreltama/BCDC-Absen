@@ -122,7 +122,7 @@ Tidak ada tarif, harga, tagihan, atau rupiah. Penolakan kuota atau batas harian 
 
 Ganti yang belum tertaut menampilkan status **Perlu tautan Izin/Hutang**. Admin memilih sumber yang memenuhi syarat di detail sesi. Tombol Verifikasi aktif setelah tautan valid, dan server tetap menolak verifikasi tanpa tautan. Portal terapis cukup menyediakan pilihan kode Ganti.
 
-Evaluasi menampilkan harga Rp275.000 per sesi pada layar admin dan finance, memakai kuota terapi nol dan menambah jam kerja aktual. Portal terapis menampilkan layanan serta durasinya. Durasi standar dan frekuensi berkala menunggu Q2. Pada konfirmasi penghentian paket, jelaskan pengecualian sementara A5 atas jam kerja Hangus sampai Q3 dijawab.
+Evaluasi dicatat pada paket Evaluasi tersendiri (Rp275.000 per unit, tampil hanya untuk admin dan finance). Memilih paket terapi untuk sesi Evaluasi memunculkan pesan "Evaluasi harus dicatat pada paket Evaluasi" (`EVALUATION_PACKAGE_REQUIRED`). Kuota terapi tidak berkurang, jam kerja aktual bertambah. Portal terapis menampilkan layanan serta durasinya. Durasi standar dan frekuensi berkala menunggu Q2. Pada konfirmasi penghentian paket, jelaskan pengecualian sementara A5 atas jam kerja Hangus sampai Q3 dijawab.
 
 ## Finance
 

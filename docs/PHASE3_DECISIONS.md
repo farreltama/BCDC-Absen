@@ -30,7 +30,7 @@ Asumsi ini sudah dipakai di aplikasi. Klinik cukup menjawab **setuju** atau menu
 | A4 | Mengoreksi tanggal sesi terverifikasi harus tetap di bulan yang sama. Pindah bulan memakai adjustment. | Berlaku | Bila boleh pindah bulan, dua laporan bulanan berubah sekaligus. | | |
 | A5 | Saat paket dihentikan, sisa sesi menjadi Hangus, pendapatannya dicatat di bulan berhenti, dan tidak masuk jam kerja terapis. | **Pengecualian sementara yang menyimpang dari aturan umum Hangus = jam kerja**, khusus paket dihentikan, sampai Q3 dijawab | Lihat Q3. | | |
 | A6 | Overtime yang dikonfirmasi admin ditagihkan, tetapi admin masih boleh membebaskannya. | Berlaku sampai Q5 dijawab | Lihat Q5. | | |
-| A7 | Evaluasi tidak memakai kuota terapi, ditagih Rp275.000 per sesi, dan dihitung jam kerja. | **Diputuskan melalui D1** | Perubahan memengaruhi tagihan, pendapatan dan kuota. | Menggantikan asumsi Evaluasi gratis. Q2 tersisa durasi standar dan frekuensi berkala. | 16 Des 2026 |
+| A7 | Evaluasi dibeli sebagai paket Evaluasi tersendiri (Rp275.000 per unit), tidak memakai kuota terapi, dan dihitung jam kerja. | **Diputuskan melalui D1** | Perubahan memengaruhi tagihan, pendapatan dan kuota. | Menggantikan asumsi Evaluasi gratis. Q2 tersisa durasi standar dan frekuensi berkala. | 16 Des 2026 |
 | A8 | Koreksi setelah closing muncul sebagai adjustment di bulan berjalan. Bulan yang ditutup tidak dibuka lagi. | Berlaku sampai Q4 dijawab | Lihat Q4. | | |
 | A9 | Finance melihat kalender absensi yang sama dengan admin, hanya baca, termasuk sesi menunggu. | Berlaku sampai Q8 dijawab | Lihat Q8. | | |
 | A10 | Tingkat kehadiran = (Hadir + Ganti) ÷ (Hadir + Ganti + Izin + Hutang + Hangus) dalam bulan itu. | Berlaku | Grafik kehadiran di Dashboard (Gelombang 2) berubah. | | |
@@ -47,3 +47,10 @@ Asumsi ini sudah dipakai di aplikasi. Klinik cukup menjawab **setuju** atau menu
 | P2 | Terapis mengirim Ganti tanpa tautan. Admin wajib menautkan ke Izin/Hutang sebelum verifikasi. | **Diputuskan melalui D2** | Mengubah alur portal dan pemeriksaan sebelum verifikasi. | Verifikasi Ganti tanpa tautan ditolak. | 16 Des 2026 |
 | P3 | Export Excel dan Google Sheets hanya untuk admin. Finance boleh membaca jam kerja dan Selisih Terapis. | Berlaku | Bila finance perlu export, tombol dan izinnya ditambahkan. | | |
 | P4 | Batas harian 120 menit ikut menghitung sesi yang masih menunggu, tetapi tidak menghitung sesi yang sudah dihapus. | Berlaku | Bila sesi menunggu tidak dihitung, dua kiriman bersamaan bisa melewati 120 menit. | | |
+
+## Keputusan user
+
+| No | Keputusan | Akibat di aplikasi | Tanggal |
+|---|---|---|---|
+| D1 | Evaluasi dibeli sebagai **paket Evaluasi tersendiri** (layanan E, Rp275.000 per unit, kuota = jumlah Evaluasi yang dibeli). Mencatat Evaluasi pada paket terapi atau konseling **ditolak server** (`EVALUATION_PACKAGE_REQUIRED`). Evaluasi tidak mengurangi kuota paket terapi dan tetap dihitung jam kerja. | Admin membuat paket E sebelum mencatat Evaluasi. Server menolak Evaluasi pada paket lain dengan `EVALUATION_PACKAGE_REQUIRED`. Durasi standar dan frekuensi berkala tetap menunggu Q2. | 16 Des 2026, ditegaskan 17 Des 2026 |
+| D2 | Terapis mengirim Ganti tanpa tautan. Admin wajib menautkannya ke Izin atau Hutang sebelum verifikasi. | Verifikasi Ganti tanpa tautan ditolak. | 16 Des 2026 |
