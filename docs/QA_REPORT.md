@@ -57,11 +57,11 @@ Setiap skenario di `PHASE3_ACCEPTANCE.md` diuji di desktop dan 390 px. Kolom "Bu
 
 | # | Pemeriksaan | Aturan | Desktop | 390 | Bukti |
 |---|---|---|---|---|---|
-| D1 | Evaluasi (kode E) ditagih Rp275.000 per sesi, tanpa kuota paket | R14, Keputusan D1 | [ ] | [ ] | |
+| D1 | Evaluasi adalah paket tersendiri (E, Rp275.000 per unit). Evaluasi pada paket terapi atau konseling ditolak server dengan `EVALUATION_PACKAGE_REQUIRED` | R14, Keputusan D1 | [ ] | [ ] | |
 | D2 | Ganti yang belum ditautkan ke Izin atau Hutang tidak bisa diverifikasi. Pesan `GANTI_NOT_LINKED` | Keputusan D2, P2, A3 | [ ] | [ ] | |
 | R12 | Terapis resign atau nonaktif diblokir di database, bukan hanya di UI. Sesi lamanya tetap ada di laporan | R12 | [ ] | [ ] | |
 
-D1 mengikuti spesifikasi final `fase3/product` (e069be2): A7 menetapkan Evaluasi ditagih Rp275.000 per sesi di luar kuota, diputuskan melalui D1.
+D1 mengikuti keputusan final `fase3/product` (ad36cd2): Evaluasi adalah paket tersendiri dan tidak boleh dicatat pada paket terapi.
 
 ### 3.2 Akses dan kerahasiaan
 
