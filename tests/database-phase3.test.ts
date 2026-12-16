@@ -21,7 +21,7 @@ const [C1, ADI, C3] = [1, 2, 3].map(c);
 const sv = (n: number) => `30000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [TW, SI, KON, EV] = [1, 2, 3, 4].map(sv);
 const pk = (n: number) => `50000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const [P1, PADI, PADI2, PKON] = [1, 2, 3, 4].map(pk);
+const [P1, PADI, PADI2, PKON, PEV] = [1, 2, 3, 4, 5].map(pk);
 const sid = (n: number) => `40000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const pay = (n: number) => `60000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -151,19 +151,27 @@ it('enforces schedules, daily limits, quota, Ganti linking (D2), Hangus and Eval
   await as(ta);
   await fails(submit(sid(93), P1, C1, TW, '2026-12-05', 60), 'QUOTA_EXHAUSTED');
 
-  // D1: Evaluasi rides on the therapy package, uses no quota, billed 275.000, also after "selesai".
-  await submit(sid(6), P1, C1, EV, '2026-12-06', 60);
+  // D1: Evaluasi only through its own package; the therapy-package route is rejected (no double billing).
+  await fails(submit(sid(94), P1, C1, EV, '2026-12-06', 60), 'EVALUATION_PACKAGE_REQUIRED');
+  await as(admin);
+  await fails(record(sid(94), P1, ta, C1, EV, '2026-12-06', 60, 'hadir'), 'EVALUATION_PACKAGE_REQUIRED');
+  await call('admin_create_package', PEV, C1, EV, 2, 60, '2026-12-01');
+  await as(ta);
+  await submit(sid(6), PEV, C1, EV, '2026-12-06', 60);
   await as(admin);
   await db.query(`update public.packages set status='selesai' where id=$1`, [P1]);
   await as(ta);
-  await submit(sid(7), P1, C1, EV, '2026-12-07', 45);
+  await submit(sid(7), PEV, C1, EV, '2026-12-07', 45);
   await fails(submit(sid(94), P1, C1, TW, '2026-12-08', 60), 'PACKAGE_INACTIVE');
   await as(admin);
   await verify(sid(6));
   const row = await pkgRow(P1);
-  expect([Number(row.evaluation_total), Number(row.effective_total), row.remaining_quota]).toEqual([275000, 1375000, 0]);
-  // Hutang + linked Ganti is counted once: 3 x 225.000 + Hangus 225.000 + E 275.000 + registration 200.000.
-  expect(pkgReport(await finance('2026-12-01'), P1).recognized).toBe(4 * 225000 + 275000 + 200000);
+  expect([Number(row.evaluation_total), Number(row.effective_total), row.remaining_quota]).toEqual([0, 1100000, 0]);
+  expect((await pkgRow(PEV)).remaining_quota).toBe(0);
+  // Hutang + linked Ganti is counted once: 3 x 225.000 + Hangus 225.000 + registration 200.000.
+  const dec = await finance('2026-12-01');
+  expect(pkgReport(dec, P1).recognized).toBe(4 * 225000 + 200000);
+  expect(pkgReport(dec, PEV).recognized).toBe(275000);
   await fails(call('admin_correct_session', sid(3), await ver(sid(3)), ta, P1, TW, '2026-12-02', 0, 'hangus', null, null, null, null),
     'INVALID_REPLACEMENT');
 });
@@ -286,11 +294,11 @@ it('hides every money value from therapist JWTs across tables, views, RPCs and n
   const notes = (await db.query<{ p: string }>('select payload::text p from public.notifications')).rows;
   expect(notes.length).toBeGreaterThan(0);
   expect(notes.filter(n => /unit_price|session_value|overtime_charge|rate/.test(n.p))).toEqual([]);
-  expect(await count('select 1 from public.therapist_packages')).toBe(4); // assigned clients C1, ADI, C3
+  expect(await count('select 1 from public.therapist_packages')).toBe(5); // assigned clients C1 (terapi+evaluasi), ADI, C3
   expect(await count('select 1 from public.therapist_sessions where therapist_id<>$1', [ta])).toBe(0);
   expect(await count('select 1 from public.package_schedules')).toBe(3);
   await as(tb);
-  expect(await count('select 1 from public.therapist_packages')).toBe(1);
+  expect(await count('select 1 from public.therapist_packages')).toBe(2); // C1 terapi + evaluasi
   expect(await count('select 1 from public.clients')).toBe(1);
   expect(await count('select 1 from public.month_closings')).toBe(1);
   await fails(db.query(`insert into public.sessions(id,therapist_id,client_id,service_type_id,service_date,duration_minutes)
@@ -307,14 +315,14 @@ it('gives finance read-only access to sessions (including pending), closings, pr
   expect(await count('select 1 from public.month_closings')).toBe(1);
   expect(await count(`select 1 from public.profiles where role='terapis'`)).toBe(3);
   expect(await count('select 1 from public.therapist_clients')).toBe(5);
-  expect(await count('select 1 from public.client_packages')).toBe(4);
+  expect(await count('select 1 from public.client_packages')).toBe(5);
   expect(await count('select 1 from public.clinic_settings')).toBe(1);
   await fails(verify(sid(30)), 'FORBIDDEN');
   await fails(submit(sid(98), PKON, C3, KON, '2026-12-09', 60), 'FORBIDDEN');
   expect((await db.query(`update public.clinic_settings set registration_fee=1`)).affectedRows).toBe(0); // RLS: admin only
   const att = await json('report_attendance_summary', '2026-12-01');
   const p1 = att.rows.filter((r: any) => r.package_id === P1);
-  expect(p1.reduce((n: number, r: any) => n + r.hadir + r.ganti + r.hutang + r.hangus, 0)).toBe(6); // incl. Evaluasi
+  expect(p1.reduce((n: number, r: any) => n + r.hadir + r.ganti + r.hutang + r.hangus, 0)).toBe(5); // Evaluasi has its own package
   const hours = await json('report_therapist_hours', '2026-12-01');
   expect(hours.find((r: any) => r.therapist_id === ta).total_minutes).toBeGreaterThan(0);
   const diff = await json('report_therapist_discrepancy', '2026-12-01');
@@ -391,3 +399,20 @@ it('upgrades populated 0003 data: money moves to money tables, legacy columns st
     await up.close();
   }
 }, 60000);
+
+it('gives anon no privilege on any public table, view, sequence or function (0005)', async () => {
+  await as(null, true);
+  const rows = (await db.query<{ name: string }>(`
+    select c.relname as name from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relkind in ('r','v','m','p','f','S')
+      and (has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+        or (c.relkind='S' and has_sequence_privilege('anon', c.oid, 'USAGE,SELECT,UPDATE')))
+    union all
+    select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and has_function_privilege('anon', p.oid, 'EXECUTE')`)).rows;
+  expect(rows).toEqual([]);
+  await db.exec('create table public.anon_probe(id int); create function public.anon_probe_fn() returns int language sql as $$ select 1 $$;');
+  expect((await db.query<any>(`select has_table_privilege('anon','public.anon_probe','SELECT') t,
+    has_function_privilege('anon','public.anon_probe_fn()','EXECUTE') f`)).rows[0]).toEqual({ t: false, f: false });
+  await db.exec('drop table public.anon_probe; drop function public.anon_probe_fn();');
+});
