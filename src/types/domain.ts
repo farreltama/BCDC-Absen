@@ -2,11 +2,15 @@ export type UserRole = "admin" | "terapis" | "finance";
 
 export type SessionStatus = "pending" | "verified";
 
+export type EmploymentStatus = "aktif" | "nonaktif" | "resign";
+
 export interface Profile {
   id: string;
   username?: string; // Optional for pre-phase-2 profile fixtures. New accounts always have a username.
   job_title?: string | null;
   discipline?: string | null;
+  employment_status?: EmploymentStatus; // Phase 3
+  resigned_on?: string | null;
   display_name: string;
   role: UserRole;
   is_active: boolean;
@@ -176,7 +180,13 @@ export interface VerifySessionInput {
 export interface SessionRevision {
   id: string;
   session_id: string;
-  kind: "correct" | "verify" | "record";
+  kind:
+    | "correct"
+    | "verify"
+    | "record"
+    | "therapist_edit"
+    | "therapist_delete"
+    | "link";
   changed_by: string;
   changed_at: string;
   before: SessionRecord | null;

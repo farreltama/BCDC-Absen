@@ -13,6 +13,7 @@ export const MONEY_FIELD_NAMES = [
   "registration_fee",
   "base_total",
   "overtime_total",
+  "evaluation_total",
   "overtime_charge",
   "effective_total",
   "paid_total",
@@ -122,6 +123,7 @@ export interface PackageBilling {
   registration_fee: number;
   base_total: number;
   overtime_total: number;
+  evaluation_total: number;
   effective_total: number;
   paid_total: number;
   remaining_billing: number;
@@ -355,6 +357,8 @@ export interface AccrualSummary {
   recognized: number;
   receivable: number;
   deferred: number;
+  remaining_billing: number;
+  remaining_quota: number;
 }
 
 export interface PackageLedgerRow extends AccrualSummary {
@@ -362,8 +366,6 @@ export interface PackageLedgerRow extends AccrualSummary {
   client_id: string;
   client_name: string;
   service_type_id: string;
-  remaining_billing: number;
-  remaining_quota: number;
 }
 
 export interface MonthlyFinanceReport {
@@ -374,7 +376,7 @@ export interface MonthlyFinanceReport {
 }
 
 export type LedgerEntryKind =
-  "registrasi" | "sesi" | "overtime" | "pembayaran" | "void" | "adjustment";
+  "sesi" | "registrasi" | "hangus_berhenti" | "adjustment" | "pembayaran";
 
 export interface ClientLedgerEntry {
   date: string;
@@ -406,13 +408,9 @@ export interface AttendanceSummaryRow {
 export interface AttendanceSummary {
   month: string;
   rows: AttendanceSummaryRow[];
-  totals: Omit<
+  totals: Pick<
     AttendanceSummaryRow,
-    | "therapist_id"
-    | "therapist_name"
-    | "client_id"
-    | "client_name"
-    | "package_id"
+    "hadir" | "izin" | "ganti" | "hutang" | "hangus"
   >;
 }
 
@@ -435,7 +433,7 @@ export interface TherapistNotification {
   session_id: string | null;
   kind: "session_corrected" | "session_verified" | "session_deleted";
   /** Never contains money. */
-  payload: Record<string, string | number | boolean | null>;
+  payload: Record<string, unknown>;
   created_at: string;
   read_at: string | null;
 }
