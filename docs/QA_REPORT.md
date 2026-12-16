@@ -61,7 +61,7 @@ Setiap skenario di `PHASE3_ACCEPTANCE.md` diuji di desktop dan 390 px. Kolom "Bu
 | D2 | Ganti yang belum ditautkan ke Izin atau Hutang tidak bisa diverifikasi. Pesan `GANTI_NOT_LINKED` | Keputusan D2, P2, A3 | [ ] | [ ] | |
 | R12 | Terapis resign atau nonaktif diblokir di database, bukan hanya di UI. Sesi lamanya tetap ada di laporan | R12 | [ ] | [ ] | |
 
-Konflik yang belum diselesaikan: `PHASE3_SPEC.md` (A7 dan Q2) dan `PHASE3_DECISIONS.md` masih menulis Evaluasi "tidak ditagih terpisah". Keputusan D1 membalik itu. Teks dokumen perlu diperbarui oleh Product sebelum D1 dinyatakan lulus. Kolom "ditagih" di tanda per layanan dipakai untuk mengatur ini tanpa mengubah kode.
+D1 mengikuti spesifikasi final `fase3/product` (e069be2): A7 menetapkan Evaluasi ditagih Rp275.000 per sesi di luar kuota, diputuskan melalui D1.
 
 ### 3.2 Akses dan kerahasiaan
 
