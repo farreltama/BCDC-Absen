@@ -1,5 +1,16 @@
 # Uji penerimaan Fase 2
 
+> **Digantikan sebagian oleh Fase 3.** Acuan yang berlaku adalah [PHASE3_SPEC.md](PHASE3_SPEC.md) (disetujui 14 Des 2026). Bila bertentangan, Fase 3 yang menang. Skenario pengganti ada di [PHASE3_ACCEPTANCE.md](PHASE3_ACCEPTANCE.md).
+>
+> Bagian yang **tidak berlaku lagi**:
+>
+> - **Hutang** tidak lagi dihitung sebagai sesi terlaksana atau pendapatan. Hutang adalah kewajiban klinik memberi sesi pengganti (R5).
+> - **Jadwal awal mingguan berulang** (`client_schedules`, `valid_from`/`valid_to`) diganti jadwal **tanggal spesifik per paket** (R4).
+> - **Tanpa batas harian** diganti batas **maks. 120 menit dan satu jenis layanan per klien per hari** (R6).
+> - **Sesi terverifikasi hanya-baca** diganti: boleh dikoreksi sampai bulannya di-closing, lalu lewat adjustment (R13).
+> - **Pembayaran per klien dan bulan tagihan** (Nilai Jasa − Uang Masuk) diganti pembayaran **per paket** dan akrual Kas Masuk, Pendapatan Diakui, Piutang, Diterima di Muka (R9–R10).
+> - **Nominal yang terbaca terapis** (harga layanan, `unit_price`) dilarang. Terapis tidak melihat nominal apa pun (R12).
+
 Jalankan tiap skenario pada data fiktif yang dapat diulang. Skenario 1–3 berurutan. Skenario lainnya memakai data terpisah agar saldo dan jumlah notifikasi dapat dibandingkan tepat. Gunakan dua akun terapis aktif, satu admin dan satu finance. Untuk uji akses, periksa hasil sebagai pengguna yang bersangkutan melalui antarmuka dan API. Hasil di bawah adalah kriteria lulus.
 
 | No. | Tindakan | Hasil yang diperiksa |
