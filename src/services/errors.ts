@@ -73,6 +73,9 @@ const messages: Record<string, string> = {
   DEMO_UNSUPPORTED: "Fitur ini tidak tersedia di mode demo.",
 };
 
+export const GENERIC_ERROR_MESSAGE =
+  "Proses gagal. Muat ulang dan coba lagi, atau hubungi admin.";
+
 type ErrorDetail = { code?: string; message?: string; details?: string };
 
 function errorSource(error: unknown): string {
@@ -149,5 +152,5 @@ export function toFriendlyError(error: unknown): string {
     )
   )
     return message;
-  return "Proses gagal. Muat ulang dan coba lagi, atau hubungi admin.";
+  return GENERIC_ERROR_MESSAGE;
 }

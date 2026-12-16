@@ -24,7 +24,8 @@ export function useResource<T>(fetcher: () => Promise<T>) {
     return () => { active = false; };
   },[fetcher,version]);
   const reload = useCallback(()=>setVersion(v=>v+1),[]);
-  const current = state?.fetcher === fetcher && state.version === version ? state : undefined;
+  // Saat memuat ulang, data lama tetap tampil agar modal dan isian tidak hilang.
+  const current = state?.fetcher === fetcher ? state : undefined;
   return {data:current?.value, reload, feedback:current?.error ? <ErrorState message={current.error} onRetry={reload}/> : !current ? <LoadingState message="Memuat data…"/> : null};
 }
 
