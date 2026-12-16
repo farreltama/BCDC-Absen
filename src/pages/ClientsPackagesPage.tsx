@@ -137,7 +137,7 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
             initial={dialog.client}
             clients={clients}
             packages={packages}
-            services={services.filter((s) => s.is_active && s.consumes_quota)}
+            services={services.filter((s) => s.is_active && (s.consumes_quota || (s.category === 'evaluasi' && s.billable && s.billing_unit === 'per_sesi')))}
             registrationFee={settings.registration_fee}
             done={done}
           />
