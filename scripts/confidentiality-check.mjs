@@ -68,6 +68,10 @@ function listPaths(spec) {
 
 // 1. Anon: tanpa login, tidak boleh ada baris data yang terbaca.
 const anonSpec = await http('/rest/v1/', { token: null });
+// Tanpa daftar path yang sah, "0 tabel" bisa berarti permintaan gagal. Itu bukan bukti aman.
+if (anonSpec.status !== 200 || !anonSpec.json?.paths) {
+  findings.push(`anon: daftar tabel tidak terbaca (HTTP ${anonSpec.status}). Uji anon TIDAK MEYAKINKAN`);
+}
 const anon = listPaths(anonSpec.json);
 for (const t of anon.tables) {
   const r = await http(`/rest/v1/${t}?select=*&limit=5`);
