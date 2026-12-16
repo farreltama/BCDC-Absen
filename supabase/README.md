@@ -17,12 +17,13 @@ Jalankan file migrasi secara berurutan pada SQL Editor Supabase atau melalui Sup
    - Pembaruan RPC `admin_correct_session`, `admin_verify_session` dan penambahan `admin_record_session`, `mark_notifications_read`, `record_payment`, serta `void_payment`.
 
 4. `supabase/migrations/0004_phase3_packages.sql` — Skema Fase 3 (paket, tagihan, pembayaran terbagi, closing, laporan SQL). Rinciannya ada di bagian **Fase 3** di bawah.
+5. `supabase/migrations/0005_evaluation_purchases.sql` — Pembelian Evaluasi tersendiri dan saldo kuota pada ringkasan absensi.
 
-> **Catatan:** 0001–0003 tidak boleh diedit. Migrasi berikutnya ditulis sebagai `0005_...sql` dan seterusnya.
+> **Catatan:** Perubahan skema berikutnya menggunakan migrasi baru mulai `0006_...sql`.
 >
 > **Peringatan demo Desember (A1):** build Fase 2 yang dibekukan hanya berjalan di database **0001–0003**. Jangan terapkan 0004 ke proyek Supabase yang dipakai demo Fase 2. 0004 memindahkan kolom uang keluar dari `sessions` dan `service_types`, serta menutup INSERT langsung ke `sessions`.
 
-## Fase 3 (0004): kontrak final
+## Fase 3 (0004–0005)
 
 Sumber aturan: `docs/PHASE3_SPEC.md` (R1–R16, A1–A14, D1, D2, rumus bagian 4). Semua nominal dalam **Rupiah bulat**. Kolom uang bertipe `integer`, sedangkan total hasil hitung bertipe `bigint`. Semua fungsi `security definer` memakai `set search_path = ''`. Di akhir 0004, EXECUTE dicabut dari PUBLIC, anon, dan authenticated untuk **semua** fungsi `public`, lalu diberikan lagi ke `authenticated` hanya untuk daftar RPC dan helper di bawah. Pesan error selalu berbentuk `KODE: pesan` dengan SQLSTATE `P0001`.
 
@@ -99,10 +100,8 @@ Semua penulisan klinis dan keuangan berjalan berurutan lewat satu advisory lock 
   - Hutang yang diubah menjadi Hangus memakai kuota dan diakui sekali.
 - **Evaluasi (D1):**
   - Layanan `evaluasi` disimpan sebagai `billable=true` dan `consumes_quota=false`, dengan tarif awal 275000 per sesi.
-  - Sesi Evaluasi wajib memakai `package_id` paket terapi klien. Layanannya boleh berbeda dari layanan paket hanya untuk kategori `evaluasi`.
-  - Evaluasi tetap diterima saat kuota habis atau paket `selesai`, tetapi ditolak bila paket `dihentikan`.
-  - Nilainya `service_rates.rate` yang dikunci saat sesi dibuat (bukan `unit_rate` paket). Nilai itu masuk ke `evaluation_total`, `effective_total`, `remaining_billing`, `payment_status`, laporan, dan buku besar paket tersebut. Evaluasi juga dihitung sebagai jam kerja.
-  - Paket tidak bisa dibuat untuk layanan `consumes_quota=false` (`INVALID_SERVICE_TYPE`).
+  - Evaluasi bisa ditautkan pada paket layanan lain milik klien. Untuk jalur ini, tarif Evaluasi dikunci saat sesi dibuat dan ditambahkan ke `evaluation_total`. Evaluasi tetap bisa dicatat pada paket yang selesai atau habis kuota, selama paket masih berlaku untuk Evaluasi dan belum dihentikan.
+  - Pembelian Evaluasi tersendiri mengunci tarif saat pembelian dan membatasi jumlah realisasi menurut jumlah sesi yang dibeli. Nilai masuk tagihan dasar pembelian tersebut. Kedua jalur menghitung pendapatan dan jam kerja Evaluasi. Ringkasan absensi memakai 0/0 untuk pembelian di luar kuota terapi.
 - **Batas harian (R6):** untuk satu klien dan satu tanggal, semua sesi aktif harus satu layanan (`MIXED_SERVICE`). Akibatnya Evaluasi juga tidak boleh sehari dengan terapi (default Q9). Total menit ≤ 120 (`DAILY_LIMIT`), dihitung dari durasi `hadir`/`ganti` dan durasi jadwal untuk `hangus`. Pesan tidak menyebut terapis lain.
 - **Kuota (A2):** ditolak bila paket tidak aktif (`PACKAGE_INACTIVE`/`PACKAGE_STOPPED`) atau kuota habis (`QUOTA_EXHAUSTED`). Sesi pending ikut dihitung.
 - **Hangus** memerlukan jadwal awal pada paket, terapis, dan tanggal yang sama (`SCHEDULE_REQUIRED`). Durasi jadwal disalin ke `scheduled_duration_minutes`.
@@ -145,7 +144,7 @@ Semua penulisan klinis dan keuangan berjalan berurutan lewat satu advisory lock 
 | `admin_create_adjustment` | `p_adjustment_id uuid, p_referenced_month date, p_target_type text, p_target_id uuid, p_amount_delta integer, p_reason text, p_effective_month date default null` | `adjustments` | admin | `FORBIDDEN`, `ADJUSTMENT_REASON_REQUIRED`, `INVALID_BILLING_MONTH`, `MONTH_NOT_CLOSED`, `MONTH_CLOSED`, `INVALID_ADJUSTMENT` |
 | `report_finance_month` | `p_month date` | `jsonb` `{month, closed, summary{month,cash_in,recognized,receivable,deferred,remaining_billing,remaining_quota}, packages[{package_id,client_id,client_name,service_type_id,month,cash_in,recognized,receivable,deferred,remaining_billing,remaining_quota}]}` | admin, finance | `FORBIDDEN`, `INVALID_BILLING_MONTH` |
 | `report_client_ledger` | `p_client_id uuid` | `jsonb` array `{date,kind,package_id,description,debit,credit,balance,ref_id}`. `kind` bernilai `sesi`/`registrasi`/`hangus_berhenti`/`adjustment`/`pembayaran`. Saldo kumulatif per paket, positif berarti piutang | admin, finance | `FORBIDDEN` |
-| `report_attendance_summary` | `p_month date` | `jsonb` `{month, rows[{therapist_id,therapist_name,client_id,client_name,package_id,hadir,izin,ganti,hutang,hangus,quota,remaining}], totals{hadir,izin,ganti,hutang,hangus}}`. Hanya sesi verified. `remaining` kumulatif sampai akhir bulan | admin, finance | `FORBIDDEN`, `INVALID_BILLING_MONTH` |
+| `report_attendance_summary` | `p_month date` | `jsonb` `{month, rows[{therapist_id,therapist_name,client_id,client_name,package_id,hadir,izin,ganti,hutang,hangus,quota,remaining}], totals{hadir,izin,ganti,hutang,hangus,quota,remaining,forfeited}}`. Kode menghitung sesi verified. Totals menghitung kuota sekali per paket dan mencatat sisa hangus akibat penghentian bulan tersebut pada `forfeited`. Paket dengan sisa kuota tanpa realisasi menampilkan satu baris nol dengan terapis dari jadwal atau penugasan | admin, finance | `FORBIDDEN`, `INVALID_BILLING_MONTH` |
 | `report_therapist_hours` | `p_month date` | `jsonb` array `{therapist_id,therapist_name,weekday_minutes,saturday_minutes,sunday_minutes,total_minutes}` | admin, finance | `FORBIDDEN`, `INVALID_BILLING_MONTH` |
 | `report_therapist_discrepancy` | `p_month date` | `jsonb` array `{therapist_id,therapist_name,reported_minutes,admin_minutes,difference_minutes,sessions[{session_id,service_date,client_id,reported_minutes,admin_minutes,label}]}`. `difference` = admin − laporan (A11). Label: `sesuai`, `dikoreksi`, `menunggu verifikasi`, `tanpa laporan terapis` | admin, finance | `FORBIDDEN`, `INVALID_BILLING_MONTH` |
 
@@ -210,7 +209,7 @@ npm run build
 ```
 
 - `tests/database.test.ts` menjalankan migrasi **0001–0003** dan menguji skenario MVP dan Fase 2. Pengujiannya mencakup `supabase/tests/permissions.sql` (dijalankan dua kali), upgrade 0001/0002, serta seed `supabase/seed/demo_desember_2026.sql`.
-- `tests/database-phase3.test.ts` menjalankan **0001–0004** dan menguji:
+- `tests/database-phase3.test.ts` menjalankan migrasi Fase 3 dan menguji:
   - vektor `tests/fixtures/billing-golden.json` (salinan identik dari `fase3/backend`);
   - paket, registrasi, dan tarif terkunci;
   - jadwal, batas harian, kuota, Ganti (D2), Hangus, dan Evaluasi (D1);
@@ -237,6 +236,12 @@ npm run build
    - `finance-test@example.com`
 2. Jalankan seluruh isi `supabase/tests/permissions.sql` di SQL Editor.
 3. Skrip berjalan di dalam transaksi (`begin; ... rollback;`) sehingga seluruh data uji otomatis dibersihkan di akhir eksekusi.
+
+## Seed Fase 3
+
+Pada database uji terisolasi, terapkan 0001–0005, buat lima akun Auth sesuai `scripts/ci-local-accounts.mjs` di cabang integrasi, lalu jalankan `supabase/seed/phase3_fixture.sql` sebagai pemilik tabel. Skrip mencari akun dari email sintetis dan membuat profil serta data sesuai dataset Product. Database awal harus bebas dari klien dan closing. Menjalankan ulang fixture yang sudah lengkap merupakan no-op. Untuk mengulang skenario dari awal, pakai database uji baru.
+
+Fixture dapat dimuat sebelum Desember berakhir atau sebelum jadwal Januari berlangsung. Pada kondisi itu, skrip memuat laporan awal, penghentian, dan closing bertanggal masa depan sebagai data uji melalui akses pemilik tabel. Setelah tanggalnya tiba, operasi tersebut memakai RPC biasa. `tests/phase3-seed.test.ts` menjalankan seed dua kali dan memeriksa KPI, ringkasan absensi, dan jam kerja terhadap dataset Product.
 
 ## Cara Menjalankan Seed Demo (Desember 2026)
 
