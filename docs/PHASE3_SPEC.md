@@ -6,6 +6,8 @@ Dokumen ini menjadi acuan bersama kelima chat kerja. Isinya meluruskan Fase 2 de
 
 > **Kerahasiaan.** Repo `farreltama/BCDC-Absen` sudah **privat** (14 Des 2026). Tetap jangan menyalin teks PRD atau Aturan Bisnis mentah ke repo, dan jangan memasukkan data pribadi (email pemilik, nama atau telepon klien asli). Tarif di bawah adalah nilai awal yang bisa diubah admin.
 
+**Pembaruan 16 Desember 2026.** Cabang `fase3/product` menjadi satu-satunya sumber spesifikasi. D1 menetapkan Evaluasi Rp275.000 per sesi, di luar kuota terapi dan dihitung jam kerja. D2 menetapkan admin menautkan Ganti sebelum verifikasi.
+
 ## 0. Prioritas sumber
 
 Kalau dua sumber bertentangan, yang lebih atas menang:
@@ -98,7 +100,7 @@ Nama, **nomor telepon orang tua**, tanggal daftar, status aktif, terapis yang di
 | Kode | Siapa yang boleh mencatat | Memakai kuota | Pendapatan diakui | Jam kerja terapis |
 |---|---|:---:|:---:|---|
 | Hadir | terapis, admin | ya | ya | durasi aktual |
-| Ganti | terapis, admin (wajib tertaut ke Izin atau Hutang) | ya | ya | durasi aktual |
+| Ganti | terapis, admin (wajib tertaut sebelum verifikasi) | ya | ya | durasi aktual |
 | Izin | admin | **tidak** | tidak | tidak |
 | Hutang | admin | **tidak** (sampai terselesaikan) | **tidak** (sampai terselesaikan) | tidak |
 | Hangus | admin | ya | ya | **durasi dari jadwal awal** |
@@ -106,7 +108,7 @@ Nama, **nomor telepon orang tua**, tanggal daftar, status aktif, terapis yang di
 - **Izin**: hanya untuk kasus tertentu, diputuskan admin. Klien boleh menentukan jadwal pengganti kapan saja sesuai kesepakatan baru, **termasuk bulan berikutnya**. Sesi pengganti (Ganti) **harus tertaut** ke sesi Izin, dan jadwal awalnya boleh dipindahkan.
 - **Hutang**: klinik masih punya kewajiban memberi sesi pengganti. **Bukan piutang dan bukan tagihan ke klien.** Terselesaikan bila (a) sesi pengganti terlaksana, nilainya diakui **pada sesi pengganti**, atau (b) admin mengubahnya menjadi **Hangus**. **Dilarang hitung ganda**: sesi Hutang yang terselesaikan lewat pengganti tidak menambah pendapatan sendiri.
 - **Hangus**: dinyatakan admin bila sesi tidak bisa dipakai lagi atau tidak memenuhi kualifikasi. Tetap diakui sebagai pendapatan.
-- Terapis hanya boleh mengirim **Hadir** atau **Ganti**.
+- Terapis hanya boleh mengirim **Hadir** atau **Ganti**. **D2, diputuskan 16 Desember 2026:** terapis mengirim Ganti tanpa tautan. Admin wajib menautkan ke Izin/Hutang sebelum verifikasi. Verifikasi Ganti tanpa tautan ditolak.
 - Sesi menunggu verifikasi tidak memakai kuota dan tidak masuk rekap, kecuali untuk **pengecekan sisa kuota saat kirim** (A2).
 
 ### R6. Batas harian
@@ -159,7 +161,7 @@ Dihitung **per paket**, lalu dijumlahkan, untuk bulan M:
 - Setelah closing, perubahan hanya lewat **adjustment** (alasan wajib, jejak audit, merujuk bulan yang ditutup).
 
 ### R14. Evaluasi (kode E)
-Dijalankan di akhir setiap paket dan boleh berkala tiap kelipatan sesi tertentu (angka diatur admin di pengaturan klinik). Dicatat sebagai sesi tersendiri dan dihitung ke jam kerja. Kuota, tarif, dan penagihannya: lihat Q2.
+Dijalankan di akhir setiap paket dan boleh berkala tiap kelipatan sesi tertentu (angka diatur admin di pengaturan klinik). Dicatat sebagai sesi tersendiri dan dihitung ke jam kerja. **D1, diputuskan 16 Desember 2026:** Evaluasi ditagih Rp275.000 per sesi, tidak memakai kuota paket terapi, dan tetap dihitung jam kerja. Q2 terbuka hanya untuk durasi standar dan frekuensi berkala.
 
 ### R15. Absensi: tampilan dan ringkasan
 - Kalender per paket per bulan, **dua baris**: Jadwal awal dan Realisasi. Yang tampil adalah semua paket aktif pada bulan itu, **termasuk paket dari bulan sebelumnya yang masih punya sisa kuota**. Kolom Senin–Jumat, lalu blok Sabtu, tanpa Minggu. Sesi di hari Minggu tidak boleh hilang, tampilkan di panel "Di luar kalender".
@@ -234,9 +236,9 @@ Varian bayar sebagian: Januari baru bayar Rp500.000, 3 sesi → Pendapatan Diaku
 | A2 | Terapis boleh mengirim laporan hanya untuk paket **aktif** yang masih punya sisa kuota. Sesi menunggu verifikasi **dihitung sebagai terpakai** untuk pengecekan ini | Mencegah kuota terlampaui oleh pengiriman bersamaan |
 | A3 | Satu Izin atau Hutang punya paling banyak **satu** Ganti | Menyederhanakan penautan |
 | A4 | Koreksi tanggal sesi terverifikasi harus tetap di bulan yang sama. Pindah bulan memakai adjustment | Bulan yang berbeda berarti dua laporan |
-| A5 | Saat paket dihentikan, sisa kuota di-Hangus-kan, nilainya diakui di **bulan tanggal berhenti**, dan **tanpa jam kerja terapis** kecuali admin mencatat Hangus per sesi | Tanggal berhenti tidak dijelaskan |
+| A5 | Saat paket dihentikan, sisa kuota di-Hangus-kan, nilainya diakui di **bulan tanggal berhenti**, dan **tanpa jam kerja terapis** kecuali admin mencatat Hangus per sesi | **Pengecualian sementara yang menyimpang dari aturan umum Hangus = jam kerja**, khusus sisa paket dihentikan, sampai Q3 dijawab |
 | A6 | Overtime: bila admin mengonfirmasi, tagihan berlaku. Admin masih boleh melepas centang untuk membebaskan biaya | PRD punya centang tersebut |
-| A7 | Evaluasi memakai layanan dengan kategori `evaluasi`, **tidak memakai kuota**, **tidak ditagih terpisah**, dihitung jam kerja. Perilaku ini disimpan sebagai **tanda per layanan** (`memakai_kuota`, `ditagih`) agar mudah diubah | Q2 belum terjawab |
+| A7 | Evaluasi memakai layanan dengan kategori `evaluasi`, **tidak memakai kuota**, **ditagih Rp275.000 per sesi**, dihitung jam kerja. Perilaku ini disimpan sebagai **tanda per layanan** (`memakai_kuota`, `ditagih`) agar mudah diubah | D1 diputuskan 16 Desember 2026. Q2 hanya untuk durasi standar dan frekuensi berkala |
 | A8 | Adjustment muncul di bulan **berjalan** dengan rujukan ke bulan yang ditutup. Bulan yang ditutup tidak dibuka lagi | Aturan 15 tidak menyebut buka kembali |
 | A9 | Finance melihat kalender absensi yang sama dengan admin secara hanya-baca, termasuk tanda sesi menunggu, tanpa panel verifikasi dan tanpa tombol aksi | "Hanya baca" |
 | A10 | "Tingkat kehadiran" = (Hadir + Ganti) ÷ (Hadir + Ganti + Izin + Hutang + Hangus) pada bulan itu | PRD tidak mendefinisikannya |
@@ -255,8 +257,8 @@ Export Excel dan Google Sheets perlu format yang divalidasi pengguna klinik lebi
 
 ## 7. Pertanyaan terbuka untuk klinik (bahasa awam, siap diteruskan)
 
-1. ~~Harga resmi per layanan~~ **Terjawab user (14 Des):** tarif PRD berlaku per sesi, Evaluasi Rp275.000. Konseling tetap per jam seperti di PRD.
-2. Evaluasi di akhir paket: apakah ikut hitungan sesi paket, atau sesi tambahan di luar paket? Apakah ditagih terpisah ke orang tua? Berapa menit durasinya?
+1. ~~Harga resmi per layanan~~ **Terjawab user (14 Des):** tarif PRD berlaku per sesi, Evaluasi Rp275.000 per sesi (D1 ditegaskan 16 Desember, ditagih di luar kuota terapi). Konseling tetap per jam seperti di PRD.
+2. **Q2, sebagian diputuskan 16 Desember:** Evaluasi Rp275.000 per sesi, di luar kuota terapi, dihitung jam kerja. Berapa menit durasi standar dan setiap berapa sesi Evaluasi berkala dilakukan?
 3. Kalau klien berhenti di tengah paket dan sisa sesinya hangus, kapan pendapatannya dicatat: di bulan klien berhenti, atau mengikuti tanggal jadwal awal? Apakah terapis tetap dibayar untuk sesi yang hangus karena klien berhenti?
 4. Kalau ada kesalahan di bulan yang sudah ditutup, apakah koreksinya boleh muncul di laporan bulan berikutnya dengan catatan "koreksi bulan Januari"?
 5. Kalau admin sudah mencatat konseling kelebihan waktu sebagai overtime, apakah biayanya selalu ditagihkan, atau admin masih boleh membebaskannya?
@@ -340,5 +342,5 @@ Tanda: **✓** boleh, **baca** hanya melihat, **—** tidak boleh. Semua batas d
 1. Terapis hanya melihat klien dan paket aktif yang diizinkan, lewat form Input Sesi: nama klien, layanan, satuan, durasi standar, sisa kuota. Tanpa nominal.
 2. Asumsi Product (P1): terapis hanya membaca jadwal awal yang menyebut dirinya sebagai terapis (tanggal, klien, durasi), tanpa nominal.
 3. Hanya untuk paket aktif yang diizinkan dan masih punya sisa kuota (A2), serta lolos batas harian (R6).
-4. Asumsi Product (P2): terapis mengirim Ganti, lalu admin wajib menautkannya ke Izin atau Hutang sebelum verifikasi. Bila nanti terapis diizinkan memilih sendiri, pilihan hanya menampilkan tanggal dan kode, tanpa nominal.
+4. **P2 diputuskan melalui D2 (16 Desember 2026).** Terapis mengirim Ganti tanpa tautan. Admin wajib menautkannya ke Izin atau Hutang sebelum verifikasi. Verifikasi tanpa tautan ditolak.
 5. Asumsi Product (P3): ekspor tetap khusus admin seperti website lama. Finance boleh membaca jam kerja dan Selisih Terapis karena menjadi dasar gaji. Keduanya bisa diubah di `PHASE3_DECISIONS.md`.
