@@ -93,10 +93,17 @@ end;
 $$;
 
 -- Standalone Evaluasi uses its own purchased units, never the therapy quota.
+-- Evaluasi is recorded only on an Evaluasi package (one billing path, no double billing).
 create function public.phase3_standalone_evaluation_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare purchased_units integer;
 begin
+  if new.deleted_at is null
+    and (tg_op='INSERT' or (old.package_id,old.service_type_id) is distinct from (new.package_id,new.service_type_id))
+    and exists(select 1 from public.service_types t join public.packages p on p.id=new.package_id
+      where t.id=new.service_type_id and t.category='evaluasi' and p.service_type_id<>new.service_type_id) then
+    raise exception 'EVALUATION_PACKAGE_REQUIRED: Evaluasi dicatat pada paket Evaluasi tersendiri.';
+  end if;
   if new.deleted_at is not null or new.attendance_code not in ('hadir','ganti','hangus') then
     return new;
   end if;
@@ -174,3 +181,15 @@ begin
     'packages',rows);
 end;
 $$;
+
+-- Defense in depth: anon (not logged in) gets nothing in public. Login goes through
+-- Supabase Auth; every RPC (incl. assert_active_account) runs as authenticated.
+-- Without privileges, PostgREST also hides these objects from the anon OpenAPI schema.
+revoke all on all tables in schema public from anon;
+revoke all on all sequences in schema public from anon;
+revoke all on all functions in schema public from anon;
+alter default privileges in schema public revoke all on tables from anon;
+alter default privileges in schema public revoke all on sequences from anon;
+alter default privileges in schema public revoke all on functions from anon;
+-- New functions are not executable by PUBLIC (and so anon); grant authenticated explicitly.
+alter default privileges revoke execute on functions from public;

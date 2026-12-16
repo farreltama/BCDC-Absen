@@ -123,6 +123,7 @@ export interface PackageBilling {
   registration_fee: number;
   base_total: number;
   overtime_total: number;
+  /** Only non-zero for data recorded before Evaluasi required its own package. */
   evaluation_total: number;
   effective_total: number;
   paid_total: number;
@@ -222,6 +223,7 @@ export interface AdminSession extends TherapistSession {
   session_value: number;
 }
 
+/** Evaluasi sessions must use the client's own Evaluasi package as package_id. */
 export interface SubmitSessionV3Input {
   id: string; // client-generated UUID for idempotency
   package_id: string;
