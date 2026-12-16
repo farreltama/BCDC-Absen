@@ -131,7 +131,7 @@ Tarif bisa diubah admin di **Pengaturan → Layanan & Tarif**. Perubahan tarif t
 | Konseling Psikolog (KONS) | Rp300.000 + Rp5.000/menit kelebihan | per jam | ya |
 | Evaluasi (E) | Rp275.000 | per sesi | **tidak** |
 
-Evaluasi dilakukan di akhir paket dan dapat dijadwalkan berkala. Sesi Evaluasi dihitung sebagai jam kerja terapis.
+Evaluasi dilakukan di akhir paket dan dapat dijadwalkan berkala. Evaluasi dibeli sebagai **paket Evaluasi tersendiri** (layanan E, Rp275.000 per unit). Admin membuat paket E lebih dulu; mencatat Evaluasi pada paket terapi atau konseling ditolak server (`EVALUATION_PACKAGE_REQUIRED`). Evaluasi tidak mengurangi kuota paket terapi, tetapi dihitung sebagai jam kerja terapis.
 
 ### 5.2 Tiga jenis durasi
 Setiap sesi menyimpan **durasi jadwal**, **durasi aktual** (dasar jam kerja), dan **durasi tertagih**.

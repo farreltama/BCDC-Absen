@@ -6,7 +6,7 @@ Dokumen ini menjadi acuan bersama kelima chat kerja. Isinya meluruskan Fase 2 de
 
 > **Kerahasiaan.** Repo `farreltama/BCDC-Absen` sudah **privat** (14 Des 2026). Tetap jangan menyalin teks PRD atau Aturan Bisnis mentah ke repo, dan jangan memasukkan data pribadi (email pemilik, nama atau telepon klien asli). Tarif di bawah adalah nilai awal yang bisa diubah admin.
 
-**Pembaruan 16 Desember 2026.** Cabang `fase3/product` menjadi satu-satunya sumber spesifikasi. D1 menetapkan Evaluasi Rp275.000 per sesi, di luar kuota terapi dan dihitung jam kerja. D2 menetapkan admin menautkan Ganti sebelum verifikasi.
+**Pembaruan 16 Desember 2026.** Cabang `fase3/product` menjadi satu-satunya sumber spesifikasi. D1 menetapkan Evaluasi Rp275.000 per unit sebagai paket Evaluasi tersendiri (ditegaskan 17 Desember), di luar kuota terapi dan dihitung jam kerja. D2 menetapkan admin menautkan Ganti sebelum verifikasi.
 
 ## 0. Prioritas sumber
 
@@ -161,7 +161,7 @@ Dihitung **per paket**, lalu dijumlahkan, untuk bulan M:
 - Setelah closing, perubahan hanya lewat **adjustment** (alasan wajib, jejak audit, merujuk bulan yang ditutup).
 
 ### R14. Evaluasi (kode E)
-Dijalankan di akhir setiap paket dan boleh berkala tiap kelipatan sesi tertentu (angka diatur admin di pengaturan klinik). Dicatat sebagai sesi tersendiri dan dihitung ke jam kerja. **D1, diputuskan 16 Desember 2026:** Evaluasi ditagih Rp275.000 per sesi, tidak memakai kuota paket terapi, dan tetap dihitung jam kerja. Q2 terbuka hanya untuk durasi standar dan frekuensi berkala.
+Dijalankan di akhir setiap paket dan boleh berkala tiap kelipatan sesi tertentu (angka diatur admin di pengaturan klinik). Dicatat sebagai sesi tersendiri dan dihitung ke jam kerja. **D1, diputuskan 16 Desember 2026, ditegaskan 17 Desember 2026:** Evaluasi dibeli sebagai **paket Evaluasi tersendiri** (layanan E, Rp275.000 per unit, kuota = jumlah Evaluasi yang dibeli). Mencatat Evaluasi pada paket terapi atau konseling **ditolak server** (`EVALUATION_PACKAGE_REQUIRED`). Evaluasi tidak mengurangi kuota paket terapi dan tetap dihitung jam kerja. Registrasi tetap mengikuti aturan sekali seumur klien. Q2 terbuka hanya untuk durasi standar dan frekuensi berkala.
 
 ### R15. Absensi: tampilan dan ringkasan
 - Kalender per paket per bulan, **dua baris**: Jadwal awal dan Realisasi. Yang tampil adalah semua paket aktif pada bulan itu, **termasuk paket dari bulan sebelumnya yang masih punya sisa kuota**. Kolom Senin–Jumat, lalu blok Sabtu, tanpa Minggu. Sesi di hari Minggu tidak boleh hilang, tampilkan di panel "Di luar kalender".
