@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { dataService } from '../services/dataService';
 import { useAuth } from '../context/AuthContext';
 import { Intro, useAction, useResource } from '../components/Clinic';
+import { packagesForSession } from '../utils/calendar';
 import { formatDateId, getTodayIsoDate } from '../utils/recap';
 
 const units = { per_sesi: 'per sesi', per_jam: 'per jam', per_menit: 'per menit' };
@@ -24,6 +25,7 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
   const [id, setId] = useState(() => crypto.randomUUID());
   const [clientId, setClientId] = useState('');
   const [packageId, setPackageId] = useState('');
+  const [evaluationId, setEvaluationId] = useState('');
   const [date, setDate] = useState(getTodayIsoDate);
   const [code, setCode] = useState<'hadir' | 'ganti'>('hadir');
   const [duration, setDuration] = useState('');
@@ -35,9 +37,10 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
   const [clients, assignments, packages, services] = data;
   const mine = new Set(assignments.filter((a) => a.therapist_id === profile?.id).map((a) => a.client_id));
   const eligible = clients.filter((c) => c.is_active && mine.has(c.id));
-  const options = packages.filter((p) => p.client_id === clientId && p.status === 'aktif' && p.remaining_quota > 0);
+  const evaluations = services.filter((s) => s.category === 'evaluasi' && s.is_active);
+  const options = packagesForSession(packages, clientId, !!evaluationId);
   const pkg = options.find((p) => p.id === packageId);
-  const service = services.find((s) => s.id === pkg?.service_type_id);
+  const service = services.find((s) => s.id === (evaluationId || pkg?.service_type_id));
   const counselling = service?.category === 'konseling';
 
   function submit(e: FormEvent) {
@@ -48,7 +51,7 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
         id,
         package_id: pkg.id,
         client_id: clientId,
-        service_type_id: pkg.service_type_id,
+        service_type_id: evaluationId || pkg.service_type_id,
         service_date: date,
         duration_minutes: Number(duration),
         attendance_code: code,
@@ -58,6 +61,7 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
       setId(crypto.randomUUID());
       setClientId('');
       setPackageId('');
+      setEvaluationId('');
       setCode('hadir');
       setDuration('');
       setOvertime('');
@@ -98,6 +102,27 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
             ))}
           </select>
         </label>
+        {evaluations.length > 0 && (
+          <label>
+            Jenis sesi
+            <select
+              value={evaluationId}
+              onChange={(e) => {
+                setEvaluationId(e.target.value);
+                setPackageId('');
+                const standard = services.find((s) => s.id === e.target.value)?.standard_duration_minutes;
+                setDuration(standard ? String(standard) : '');
+              }}
+            >
+              <option value="">Sesi terapi/konseling paket</option>
+              {evaluations.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.code} · {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Paket
           <select
@@ -106,7 +131,9 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
             onChange={(e) => {
               setPackageId(e.target.value);
               const next = options.find((p) => p.id === e.target.value);
-              const standard = next?.duration_minutes ?? services.find((s) => s.id === next?.service_type_id)?.standard_duration_minutes;
+              const standard = evaluationId
+                ? service?.standard_duration_minutes
+                : (next?.duration_minutes ?? services.find((s) => s.id === next?.service_type_id)?.standard_duration_minutes);
               setDuration(standard ? String(standard) : '');
             }}
           >
@@ -121,10 +148,10 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
             })}
           </select>
         </label>
-        {clientId && options.length === 0 && <p role="alert">Klien ini belum punya paket aktif dengan sisa kuota. Hubungi admin.</p>}
+        {clientId && options.length === 0 && <p role="alert">{evaluationId ? 'Klien ini belum punya paket. Hubungi admin.' : 'Klien ini belum punya paket aktif dengan sisa kuota. Hubungi admin.'}</p>}
         {pkg && (
           <p>
-            {service?.name} · standar {pkg.duration_minutes ?? service?.standard_duration_minutes ?? '-'} menit
+            {service?.name} · standar {(evaluationId ? null : pkg.duration_minutes) ?? service?.standard_duration_minutes ?? '-'} menit
           </p>
         )}
         <label>

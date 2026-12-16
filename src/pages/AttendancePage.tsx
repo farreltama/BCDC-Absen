@@ -3,7 +3,7 @@ import { dataService } from '../services/dataService';
 import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
 import { Modal } from '../components/Modal';
 import { ScheduleEditor } from '../components/ScheduleEditor';
-import { LinkPackageForm, SessionCard, SessionForm, type SessionContext } from '../components/Sessions';
+import { EvaluationForm, LinkPackageForm, SessionCard, SessionForm, type SessionContext } from '../components/Sessions';
 import type { TherapistPackage, TherapistSession } from '../types/domain';
 import {
   cellsByPackage,
@@ -24,7 +24,8 @@ export type AttendanceView = 'kalender' | 'verifikasi' | 'hubungkan';
 type Detail =
   | { kind: 'cell'; pkg: TherapistPackage; date: string }
   | { kind: 'list'; title: string; ids: string[] }
-  | { kind: 'schedule'; pkg: TherapistPackage };
+  | { kind: 'schedule'; pkg: TherapistPackage }
+  | { kind: 'evaluation' };
 
 /** Kalender per paket (R15). readOnly: finance, tanpa panel verifikasi dan tanpa tombol aksi. */
 export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOnly?: boolean; view?: AttendanceView }) {
@@ -152,6 +153,11 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
             ))}
             <span>⧗ garis putus-putus = menunggu verifikasi</span>
           </p>
+          {!readOnly && !closed && (
+            <button type="button" className="primary" onClick={() => setDetail({ kind: 'evaluation' })}>
+              Catat Evaluasi
+            </button>
+          )}
           {packages.length === 0 ? (
             <NoRows />
           ) : (
@@ -211,7 +217,7 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                                   kind: 'list',
                                   title: `${label} · sesi pemakai kuota`,
                                   ids: allSessions
-                                    .filter((s) => s.package_id === p.id && s.status === 'verified' && ['hadir', 'ganti', 'hangus'].includes(s.attendance_code) && s.service_date.slice(0, 7) <= monthKey(year, month))
+                                    .filter((s) => s.package_id === p.id && s.status === 'verified' && services.find((x) => x.id === s.service_type_id)?.consumes_quota !== false && ['hadir', 'ganti', 'hangus'].includes(s.attendance_code) && s.service_date.slice(0, 7) <= monthKey(year, month))
                                     .map((s) => s.id),
                                 })
                               }
@@ -351,6 +357,17 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
             .map((s) => (
               <SessionCard key={s.id} session={s} context={{ ...context, readOnly: true }} showClient />
             ))}
+        </Modal>
+      )}
+      {detail?.kind === 'evaluation' && (
+        <Modal title="Catat Evaluasi" onClose={() => setDetail(null)}>
+          <EvaluationForm
+            context={context}
+            done={() => {
+              setDetail(null);
+              reload();
+            }}
+          />
         </Modal>
       )}
       {detail?.kind === 'schedule' && (

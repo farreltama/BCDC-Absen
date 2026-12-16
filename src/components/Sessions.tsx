@@ -178,6 +178,7 @@ export function SessionForm({
   date,
   duration,
   replaces,
+  evaluation,
   done,
 }: {
   context: SessionContext;
@@ -186,12 +187,17 @@ export function SessionForm({
   date: string;
   duration?: number;
   replaces?: string;
+  evaluation?: boolean;
   done: () => void;
 }) {
   const id = useSubmissionId();
   const [code, setCode] = useState<AttendanceCode>(session?.attendance_code ?? (replaces ? 'ganti' : 'hadir'));
   const clientId = session?.client_id ?? pkg?.client_id ?? '';
-  const serviceId = session?.service_type_id ?? pkg?.service_type_id ?? '';
+  const [evaluationId, setEvaluationId] = useState(() =>
+    evaluation ? (context.services.find((x) => x.category === 'evaluasi' && x.is_active)?.id ?? '') : '',
+  );
+  const serviceId = session?.service_type_id ?? (evaluationId || (pkg?.service_type_id ?? ''));
+  const evaluations = context.services.filter((x) => x.category === 'evaluasi' && x.is_active);
   const counselling = context.services.find((x) => x.id === serviceId)?.category === 'konseling';
 
   return (
@@ -219,6 +225,19 @@ export function SessionForm({
           });
       }}
     >
+      {!session && !replaces && evaluations.length > 0 && (
+        <label>
+          Jenis sesi
+          <select value={evaluationId} onChange={(e) => setEvaluationId(e.target.value)}>
+            {!evaluation && <option value="">Sesi paket</option>}
+            {evaluations.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.code} · {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Tanggal
         <input type="date" name="date" required defaultValue={date} />
@@ -301,5 +320,30 @@ export function LinkPackageForm({ session: s, context }: { session: TherapistSes
         </select>
       </label>
     </ActionForm>
+  );
+}
+
+/** D1: Evaluasi boleh dicatat pada paket yang sudah habis, yang tidak lagi tampil di kalender. */
+export function EvaluationForm({ context, done }: { context: SessionContext; done: () => void }) {
+  const [packageId, setPackageId] = useState('');
+  const pkg = context.packages.find((p) => p.id === packageId);
+  return (
+    <>
+      <label className="clinic-field">
+        Paket klien
+        <select value={packageId} onChange={(e) => setPackageId(e.target.value)}>
+          <option value="">Pilih paket</option>
+          {context.packages
+            .filter((p) => p.status !== 'dihentikan')
+            .map((p) => (
+              <option key={p.id} value={p.id}>
+                {context.clients.find((c) => c.id === p.client_id)?.name} · {context.services.find((x) => x.id === p.service_type_id)?.code} ·{' '}
+                {p.start_month.slice(0, 7)}
+              </option>
+            ))}
+        </select>
+      </label>
+      {pkg && <SessionForm key={pkg.id} context={context} pkg={pkg} date="" evaluation done={done} />}
+    </>
   );
 }

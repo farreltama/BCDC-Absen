@@ -123,3 +123,10 @@ export function replaceable(sessions: TherapistSession[], clientId: string, ownI
     (s) => s.client_id === clientId && s.id !== ownId && (s.attendance_code === 'izin' || s.attendance_code === 'hutang') && !taken.has(s.id),
   );
 }
+
+/** Paket yang boleh dipilih untuk sesi baru. Evaluasi tidak memakai kuota (D1), jadi paket habis/selesai tetap boleh. */
+export function packagesForSession<T extends TherapistPackage>(packages: T[], clientId: string, evaluation: boolean): T[] {
+  return packages.filter(
+    (p) => p.client_id === clientId && (evaluation ? p.status !== 'dihentikan' : p.status === 'aktif' && p.remaining_quota > 0),
+  );
+}

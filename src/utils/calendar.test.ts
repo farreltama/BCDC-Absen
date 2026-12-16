@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AttendanceSummaryRow, PackageScheduleEntry, TherapistPackage, TherapistSession } from '../types/domain';
-import { cellsByPackage, datesForWeekday, matchesPackageFilter, monthColumns, packageCounts, replaceable, summaryTotals, visiblePackages } from './calendar';
+import { cellsByPackage, datesForWeekday, matchesPackageFilter, monthColumns, packageCounts, packagesForSession, replaceable, summaryTotals, visiblePackages } from './calendar';
 
 const pkg = (id: string, start: string, remaining: number, status: TherapistPackage['status'] = 'aktif') =>
   ({ id, start_month: start, remaining_quota: remaining, status }) as TherapistPackage;
@@ -29,6 +29,12 @@ describe('kalender', () => {
     expect(cell('a', '2027-01-04').sessions).toHaveLength(3);
     expect(cell('a', '2027-01-04').schedules).toHaveLength(1);
     expect(cell('a', '2027-01-05').sessions).toEqual([]);
+  });
+
+  it('Evaluasi boleh memakai paket habis atau selesai, bukan yang dihentikan', () => {
+    const list = [pkg('aktif', '2027-01-01', 3), pkg('habis', '2027-01-01', 0), pkg('selesai', '2027-01-01', 0, 'selesai'), pkg('stop', '2027-01-01', 2, 'dihentikan')].map((p) => ({ ...p, client_id: 'c' }));
+    expect(packagesForSession(list, 'c', false).map((p) => p.id)).toEqual(['aktif']);
+    expect(packagesForSession(list, 'c', true).map((p) => p.id)).toEqual(['aktif', 'habis', 'selesai']);
   });
 
   it('total ringkasan per terapis, sisa dihitung sekali per paket', () => {
