@@ -3,7 +3,7 @@ import { dataService } from '../services/dataService';
 import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
 import { FormModal, rupiah, useSubmissionId, value } from '../components/Form';
 import { Modal } from '../components/Modal';
-import type { AccrualSummary, AdjustmentTarget, MonthClosing } from '../types/domain';
+import type { AccrualSummary, MonthClosing, PackageLedgerRow } from '../types/domain';
 import { monthKey } from '../utils/calendar';
 import { MONTH_NAMES_ID, formatDateId } from '../utils/recap';
 
@@ -78,7 +78,7 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
                 {rows.map((p, i) => (
                   <p key={p.package_id}>
                     Paket {i + 1}: {kpis.map((k) => `${k.label} ${rupiah(p[k.key])}`).join(' · ')} · Sisa tagihan{' '}
-                    {rupiah(p.remaining_billing)}
+                    {rupiah(p.remaining_billing)} · Sisa kuota {p.remaining_quota}
                   </p>
                 ))}
                 <div className="actions">
@@ -130,28 +130,29 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
           </label>
         </FormModal>
       )}
-      {dialog === 'adjust' && data && <AdjustmentForm closings={data[1]} onClose={() => setDialog(null)} done={done} />}
+      {dialog === 'adjust' && data && report && <AdjustmentForm closings={data[1]} packages={report.packages} onClose={() => setDialog(null)} done={done} />}
     </section>
   );
 }
 
-function AdjustmentForm({ closings, onClose, done }: { closings: MonthClosing[]; onClose: () => void; done: () => void }) {
+function AdjustmentForm({ closings, packages, onClose, done }: { closings: MonthClosing[]; packages: PackageLedgerRow[]; onClose: () => void; done: () => void }) {
   const id = useSubmissionId();
   return (
     <FormModal
       title="Adjustment"
       onClose={onClose}
       done={done}
-      save={(f) =>
-        dataService.createAdjustment({
+      save={(f) => {
+        const packageId = value(f, 'package') || null;
+        return dataService.createAdjustment({
           id,
           referenced_month: value(f, 'month'),
-          target_type: value(f, 'target') as AdjustmentTarget,
-          target_id: null,
+          target_type: packageId ? 'package' : 'other',
+          target_id: packageId,
           amount_delta: Number(value(f, 'amount')),
           reason: value(f, 'reason'),
-        })
-      }
+        });
+      }}
     >
       <label>
         Bulan rujukan (sudah ditutup)
@@ -164,12 +165,14 @@ function AdjustmentForm({ closings, onClose, done }: { closings: MonthClosing[];
         </select>
       </label>
       <label>
-        Target
-        <select name="target">
-          <option value="session">Sesi</option>
-          <option value="payment">Pembayaran</option>
-          <option value="package">Paket</option>
-          <option value="other">Lainnya</option>
+        Paket yang dikoreksi
+        <select name="package">
+          <option value="">Tanpa paket (lainnya)</option>
+          {packages.map((p, i) => (
+            <option key={p.package_id} value={p.package_id}>
+              {p.client_name} · paket {packages.slice(0, i + 1).filter((x) => x.client_id === p.client_id).length}
+            </option>
+          ))}
         </select>
       </label>
       <label>
