@@ -70,6 +70,12 @@ const messages: Record<string, string> = {
   THERAPIST_RESIGNED: "Akun terapis sudah tidak aktif (resign). Hubungi admin.",
   LEGACY_REPLACED:
     "Fitur versi lama sudah diganti. Muat ulang aplikasi atau hubungi admin.",
+  SCHEDULE_REQUIRED:
+    "Hangus memerlukan jadwal awal pada paket, terapis, dan tanggal yang sama.",
+  INVALID_SCHEDULE_DATE: "Tanggal jadwal tidak valid.",
+  INVALID_STOP_DATE: "Tanggal berhenti berada di luar periode paket.",
+  PACKAGE_HAS_PENDING:
+    "Paket belum dapat dihentikan karena masih ada sesi yang menunggu verifikasi.",
   DEMO_UNSUPPORTED: "Fitur ini tidak tersedia di mode demo.",
 };
 

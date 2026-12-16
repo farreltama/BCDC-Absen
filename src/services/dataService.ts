@@ -14,6 +14,7 @@ import type {
 } from "../types/domain";
 import { usernameToEmail } from "../../supabase/functions/admin-users/validation";
 export { toFriendlyError } from "./errors";
+import { isKnownError } from "./errors";
 import { billingMonthDate, withMonthlyReports } from "./reports";
 import {
   createSupabaseBillingService,
@@ -37,6 +38,7 @@ import type {
   MonthlyRevenue,
   MonthlyPaymentSummary,
   ServiceCatalogItem,
+  EmploymentStatus,
 } from "../types/domain";
 
 export interface SessionQueryFilter {
@@ -92,6 +94,8 @@ export interface DataService extends BillingService {
       is_active?: boolean;
       job_title?: string | null;
       discipline?: string | null;
+      employment_status?: EmploymentStatus;
+      resigned_on?: string | null;
     },
   ): Promise<Profile>;
 
@@ -178,34 +182,14 @@ export function createSupabaseDataService(
       if (clientId) query = query.eq("client_id", clientId);
       return readAllRows<ClientSchedule>((from, to) => query.range(from, to));
     },
-    async createClientSchedule(input) {
-      const { data, error } = await client
-        .from("client_schedules")
-        .insert(input)
-        .select("*")
-        .single();
-      if (error) throw error;
-      return data as ClientSchedule;
+    async createClientSchedule() {
+      return replaced("createPackageSchedule");
     },
-    async updateClientSchedule(id, patch) {
-      const { data, error } = await client
-        .from("client_schedules")
-        .update(patch)
-        .eq("id", id)
-        .select("*")
-        .single();
-      if (error) throw error;
-      return data as ClientSchedule;
+    async updateClientSchedule() {
+      return replaced("movePackageSchedule");
     },
-    async endClientSchedule(id, validTo) {
-      const { data, error } = await client
-        .from("client_schedules")
-        .update({ valid_to: validTo })
-        .eq("id", id)
-        .select("*")
-        .single();
-      if (error) throw error;
-      return data as ClientSchedule;
+    async endClientSchedule() {
+      return replaced("removePackageSchedule");
     },
     async recordSession() {
       return replaced("recordSessionV3");
@@ -271,15 +255,15 @@ export function createSupabaseDataService(
         throw error ?? new Error("Sesi login berakhir.");
       }
 
-      const { data: profile, error: profileErr } = await client
-        .from("profiles")
-        .select("*")
-        .eq("id", data.user.id)
-        .eq("is_active", true)
-        .maybeSingle();
+      // The database decides whether the account may still use the app (R12).
+      const { data: profile, error: accountError } = await client.rpc(
+        DB.rpc.assertActiveAccount,
+      );
 
-      if (profileErr || !profile) {
+      if (accountError || !profile) {
         await client.auth.signOut();
+        if (isKnownError(accountError, "THERAPIST_RESIGNED"))
+          throw accountError;
         throw new Error("Profil akun belum aktif. Hubungi admin.");
       }
 
@@ -300,14 +284,17 @@ export function createSupabaseDataService(
         throw authError;
       if (!user) return null;
 
-      const { data: profile, error } = await client
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .eq("is_active", true)
-        .maybeSingle();
-
-      if (error) throw error;
+      const { data: profile, error } = await client.rpc(
+        DB.rpc.assertActiveAccount,
+      );
+      if (error) {
+        if (
+          isKnownError(error, "THERAPIST_RESIGNED") ||
+          isKnownError(error, "FORBIDDEN")
+        )
+          return null;
+        throw error;
+      }
       return (profile as Profile | null) ?? null;
     },
 

@@ -47,7 +47,7 @@ it("uses Auth login then loads the active profile", async () => {
     email: usernameToEmail("demo.terapis"),
     password: "test-only",
   });
-  expect(requests[0].url).toContain("is_active=eq.true");
+  expect(requests[0].url).toContain("rpc/assert_active_account");
 });
 
 import {
@@ -167,15 +167,12 @@ it("uses the Edge Function for account administration", async () => {
   ]);
 });
 
-it("ends a schedule by setting valid_to and exposes the frontend alias", async () => {
-  const { service, requests } = setup([{ id: "j1" }, []]);
-  await service.endClientSchedule("j1", "2026-12-31");
-  await service.listClientSchedule("c1");
-  expect(requests[0]).toMatchObject({
-    method: "PATCH",
-    body: { valid_to: "2026-12-31" },
-  });
-  expect(requests[1].url).toContain("client_id=eq.c1");
+it("refuses writes to the retired weekly schedule", async () => {
+  const { service, requests } = setupRoutes({});
+  await expect(service.endClientSchedule("s1", "2026-12-31")).rejects.toThrow(
+    "Fitur versi lama sudah diganti",
+  );
+  expect(requests).toHaveLength(0);
 });
 
 it.each([
@@ -1067,6 +1064,10 @@ describe("phase 3 database contract", () => {
     "MONTH_NOT_CLOSED",
     "ADJUSTMENT_REASON_REQUIRED",
     "INVALID_ADJUSTMENT",
+    "SCHEDULE_REQUIRED",
+    "INVALID_SCHEDULE_DATE",
+    "INVALID_STOP_DATE",
+    "PACKAGE_HAS_PENDING",
     "GANTI_NOT_LINKED",
     "THERAPIST_RESIGNED",
   ])("maps %s to stable Indonesian text", (code) => {
@@ -1075,4 +1076,24 @@ describe("phase 3 database contract", () => {
     expect(friendly).not.toContain("Proses gagal");
     expect(toFriendlyError(new Error(friendly))).toBe(friendly);
   });
+});
+
+it("signs out a resigned therapist and keeps the friendly reason", async () => {
+  const { service, client } = setup([
+    new Response(
+      JSON.stringify({ code: "P0001", message: "THERAPIST_RESIGNED: x" }),
+      { status: 400, headers: { "Content-Type": "application/json" } },
+    ),
+  ]);
+  vi.spyOn(client.auth, "signInWithPassword").mockResolvedValue({
+    data: { user: { id: "t" } },
+    error: null,
+  } as never);
+  const signOut = vi
+    .spyOn(client.auth, "signOut")
+    .mockResolvedValue({ error: null });
+  await expect(service.signIn("demo.terapis", "test-only")).rejects.toThrow(
+    "resign",
+  );
+  expect(signOut).toHaveBeenCalled();
 });

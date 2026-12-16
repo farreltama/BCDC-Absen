@@ -72,6 +72,7 @@ export const DB = {
     correctSession: "admin_correct_session",
     verifySession: "admin_verify_session",
     linkSession: "admin_link_session_to_package",
+    assertActiveAccount: "assert_active_account",
     saveService: "admin_save_service_type",
     createPackage: "admin_create_package",
     stopPackage: "admin_stop_package",
