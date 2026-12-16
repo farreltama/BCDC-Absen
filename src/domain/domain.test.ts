@@ -131,6 +131,15 @@ describe("registration, codes, quota", () => {
     });
     expect(remainingQuota(8, codesList)).toBe(8 - c.expected.quota_used);
   });
+  it("bills Evaluasi without consuming quota", () => {
+    const e = golden.evaluation;
+    expect(
+      summarizeSessions(e.codes as AttendanceCode[], e.rate, e.consumes_quota),
+    ).toEqual({
+      quotaUsed: e.expected.quota_used,
+      recognized: e.expected.recognized,
+    });
+  });
   it.each(golden.work_hours)("$name", (c) => {
     expect(workMinutes(c.code as AttendanceCode, c.scheduled, c.actual)).toBe(
       c.expected,

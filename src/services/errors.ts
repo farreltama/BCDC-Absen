@@ -54,6 +54,22 @@ const messages: Record<string, string> = {
     "Layanan sudah dipakai paket dan tidak dapat dihapus. Nonaktifkan saja.",
   DUPLICATE_CLIENT:
     "Klien dengan nama dan nomor telepon yang sama sudah terdaftar.",
+  INVALID_QUOTA: "Jumlah sesi paket harus berupa angka bulat lebih dari nol.",
+  SCHEDULE_NOT_FOUND: "Jadwal tidak ditemukan. Muat ulang lalu coba lagi.",
+  CROSS_MONTH_CORRECTION:
+    "Tanggal tidak dapat dipindah ke bulan lain. Gunakan penyesuaian.",
+  MONTH_NOT_ENDED: "Bulan belum berakhir sehingga belum dapat ditutup.",
+  MONTH_HAS_PENDING:
+    "Masih ada sesi yang menunggu verifikasi di bulan ini. Selesaikan dulu.",
+  MONTH_NOT_CLOSED:
+    "Penyesuaian hanya untuk bulan yang sudah ditutup. Ubah datanya langsung.",
+  ADJUSTMENT_REASON_REQUIRED: "Isi alasan penyesuaian.",
+  INVALID_ADJUSTMENT: "Data penyesuaian tidak valid.",
+  GANTI_NOT_LINKED:
+    "Tautkan sesi Ganti ke sesi Izin atau Hutang sebelum verifikasi.",
+  THERAPIST_RESIGNED: "Akun terapis sudah tidak aktif (resign). Hubungi admin.",
+  LEGACY_REPLACED:
+    "Fitur versi lama sudah diganti. Muat ulang aplikasi atau hubungi admin.",
   DEMO_UNSUPPORTED: "Fitur ini tidak tersedia di mode demo.",
 };
 
@@ -130,6 +146,7 @@ export function toFriendlyError(error: unknown): string {
     return "Data terkait tidak tersedia. Muat ulang lalu coba lagi.";
   // Only controlled Indonesian validation messages may reach the interface.
   if (
+    Object.values(messages).includes(message) ||
     /^(Anda tidak |Minimal satu |Akses dari |Layanan akun |Pembuatan akun |Status akun |Data tidak |Proses gagal |Koneksi bermasalah|Sesi login |Sesi telah |Sesi sudah |Sesi hanya |Sesi tidak |Pembayaran |Jumlah pembayaran |Kode layanan |Kode kehadiran |Harga harus |Metode pembayaran |Terapis harus |Layanan harus |Data belum |Data terkait |Data yang sama |Username |Kata sandi |Nama |Jabatan |Bidang |Peran |ID akun |Status aktif |Permintaan |Tindakan |Isi |Bulan |Tahun |Durasi |Klien |Jenis layanan |Profil |Anda belum |Fitur ini |Total sesi |Pada satu tanggal |Kuota paket |Klien belum |Klien dengan |Jumlah jadwal |Jumlah pembagian |Setiap pembagian |Bulan ini |Paket |Sesi Ganti |Menit kelebihan Sesi tidak aktif)/.test(
       message,
     )

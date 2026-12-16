@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:types": "npx --yes supabase gen types typescript --local --schema public > src/types/database.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

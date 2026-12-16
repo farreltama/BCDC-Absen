@@ -18,6 +18,9 @@ import { billingMonthDate, withMonthlyReports } from "./reports";
 import {
   createSupabaseBillingService,
   type BillingService,
+  DB,
+  saveService,
+  THERAPIST_SESSION_COLUMNS,
 } from "./billingService";
 export * from "./billingService";
 import type {
@@ -33,6 +36,7 @@ import type {
   MonthlyAttendance,
   MonthlyRevenue,
   MonthlyPaymentSummary,
+  ServiceCatalogItem,
 } from "../types/domain";
 
 export interface SessionQueryFilter {
@@ -122,12 +126,9 @@ export interface DataService extends BillingService {
   resetDemoData?(): void;
 }
 
-interface SupabaseSessionRow extends SessionRecord {
-  therapist?: { display_name: string } | null;
-  client?: { name: string } | null;
-  service_type?: { name: string } | null;
-  submitter?: { display_name: string } | null;
-  verifier?: { display_name: string } | null;
+// Phase 2 write paths that the phase 3 database no longer accepts.
+function replaced(method: string): never {
+  throw new Error(`LEGACY_REPLACED: gunakan ${method}.`);
 }
 
 export function createSupabaseDataService(
@@ -146,32 +147,6 @@ export function createSupabaseDataService(
     }
     if (data?.error) throw new Error(data.error);
     return data?.profile as Profile;
-  }
-
-  async function idempotentRpc<T>(
-    table: "sessions" | "payments",
-    id: string,
-    name: string,
-    args: Record<string, unknown>,
-  ): Promise<T> {
-    const { data: saved, error: readError } = await client
-      .from(table)
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
-    if (readError) throw readError;
-    if (saved) return saved as T;
-    const { data, error } = await client.rpc(name, args);
-    if (!error) return data as T;
-    if (error.code === "23505") {
-      const { data: existing, error: retryError } = await client
-        .from(table)
-        .select("*")
-        .eq("id", id)
-        .single();
-      if (!retryError && existing) return existing as T;
-    }
-    throw error;
   }
 
   return withMonthlyReports({
@@ -232,22 +207,8 @@ export function createSupabaseDataService(
       if (error) throw error;
       return data as ClientSchedule;
     },
-    async recordSession(input) {
-      return idempotentRpc<SessionRecord>(
-        "sessions",
-        input.id,
-        "admin_record_session",
-        {
-          p_session_id: input.id,
-          p_therapist_id: input.therapist_id,
-          p_client_id: input.client_id,
-          p_service_type_id: input.service_type_id,
-          p_service_date: input.service_date,
-          p_duration_minutes: input.duration_minutes,
-          p_attendance_code: input.attendance_code,
-          p_admin_note: input.admin_note ?? null,
-        },
-      );
+    async recordSession() {
+      return replaced("recordSessionV3");
     },
     async listSessionRevisions(sessionId) {
       const query = client
@@ -289,16 +250,8 @@ export function createSupabaseDataService(
         query = query.eq("billing_month", billingMonthDate(billingMonth));
       return readAllRows<Payment>((from, to) => query.range(from, to));
     },
-    async recordPayment(input) {
-      return idempotentRpc<Payment>("payments", input.id, "record_payment", {
-        p_payment_id: input.id,
-        p_client_id: input.client_id,
-        p_billing_month: billingMonthDate(input.billing_month),
-        p_received_on: input.received_on,
-        p_amount: input.amount,
-        p_method: input.method,
-        p_note: input.note ?? null,
-      });
+    async recordPayment() {
+      return replaced("recordPackagePayment");
     },
     async voidPayment(id, reason) {
       const { data, error } = await client.rpc("void_payment", {
@@ -420,9 +373,10 @@ export function createSupabaseDataService(
       return data as Client;
     },
 
+    // Money-free: prices live in service_catalog (listServiceCatalog).
     async listServiceTypes() {
       const query = client
-        .from("service_types")
+        .from(DB.tables.therapistServices)
         .select("*")
         .order("name", { ascending: true })
         .order("id");
@@ -432,31 +386,30 @@ export function createSupabaseDataService(
     async createServiceType(input) {
       const values =
         typeof input === "string"
-          ? { name: input, code: input.trim(), price_per_session: 0 }
+          ? { name: input, code: input, price_per_session: 0 }
           : input;
-      const { data, error } = await client
-        .from("service_types")
-        .insert({
-          ...values,
-          name: values.name.trim(),
-          code: values.code.trim(),
-          is_active: true,
-        })
-        .select("*")
-        .single();
-      if (error) throw error;
-      return data as ServiceType;
+      return saveService(client, crypto.randomUUID(), {
+        code: values.code,
+        name: values.name,
+        category: "terapi",
+        billing_unit: "per_sesi",
+        rate: values.price_per_session,
+      });
     },
 
     async updateServiceType(id, patch) {
-      const { data, error } = await client
-        .from("service_types")
-        .update(patch)
-        .eq("id", id)
+      const { data: current, error } = await client
+        .from(DB.tables.serviceCatalog)
         .select("*")
+        .eq("id", id)
         .single();
       if (error) throw error;
-      return data as ServiceType;
+      const { price_per_session, ...fields } = patch;
+      return saveService(client, id, {
+        ...(current as ServiceCatalogItem),
+        ...fields,
+        ...(price_per_session === undefined ? {} : { rate: price_per_session }),
+      });
     },
 
     async listAssignments() {
@@ -484,132 +437,54 @@ export function createSupabaseDataService(
       if (error) throw error;
     },
 
+    // Money-free for every role; amounts come from listAdminSessions and reports.
     async listSessions(filter) {
       let query = client
-        .from("sessions")
-        .select(
-          `
-          *,
-          therapist:profiles!sessions_therapist_id_fkey(display_name),
-          client:clients(name),
-          service_type:service_types(name),
-          submitter:profiles!sessions_submitted_by_fkey(display_name),
-          verifier:profiles!sessions_verified_by_fkey(display_name)
-        `,
-        )
+        .from(DB.tables.therapistSessions)
+        .select(THERAPIST_SESSION_COLUMNS.join(","))
+        .is("deleted_at", null)
         .order("service_date", { ascending: false })
         .order("created_at", { ascending: false })
         .order("id", { ascending: true });
-
-      if (filter?.startDate) {
+      if (filter?.startDate)
         query = query.gte("service_date", filter.startDate);
-      }
-      if (filter?.nextMonthStartDate) {
+      if (filter?.nextMonthStartDate)
         query = query.lt("service_date", filter.nextMonthStartDate);
-      }
-      if (filter?.status) {
-        query = query.eq("status", filter.status);
-      }
-      if (filter?.therapistId) {
+      if (filter?.status) query = query.eq("status", filter.status);
+      if (filter?.therapistId)
         query = query.eq("therapist_id", filter.therapistId);
-      }
 
-      const data = await readAllRows<SupabaseSessionRow>((from, to) =>
-        query.range(from, to),
-      );
-
-      return ((data ?? []) as SupabaseSessionRow[]).map((row) => ({
-        id: row.id,
-        therapist_id: row.therapist_id,
-        client_id: row.client_id,
-        service_type_id: row.service_type_id,
-        service_date: row.service_date,
-        duration_minutes: row.duration_minutes,
-        attendance_code: row.attendance_code ?? "hadir",
-        unit_price: row.unit_price ?? 0,
-        admin_note: row.admin_note ?? null,
-        status: row.status,
-        submitted_by: row.submitted_by,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-        updated_by: row.updated_by,
-        verified_by: row.verified_by,
-        verified_at: row.verified_at,
-        therapist_name: row.therapist?.display_name ?? "Terapis",
-        client_name: row.client?.name ?? "Klien",
-        service_type_name: row.service_type?.name ?? "Layanan",
-        submitted_by_name: row.submitter?.display_name ?? "Pengirim",
-        verified_by_name: row.verifier?.display_name ?? null,
+      const names = async (table: string, column: string) => {
+        const lookup = client.from(table).select(`id,${column}`).order("id");
+        const rows = await readAllRows<Record<string, string>>((from, to) =>
+          lookup.range(from, to),
+        );
+        return new Map(rows.map((row) => [row.id, row[column]]));
+      };
+      const [rows, profiles, clients, services] = await Promise.all([
+        readAllRows<SessionRecord>((from, to) => query.range(from, to)),
+        names("profiles", "display_name"),
+        names("clients", "name"),
+        names(DB.tables.therapistServices, "name"),
+      ]);
+      return rows.map((row) => ({
+        ...row,
+        therapist_name: profiles.get(row.therapist_id) ?? "Terapis",
+        client_name: clients.get(row.client_id) ?? "Klien",
+        service_type_name: services.get(row.service_type_id) ?? "Layanan",
+        submitted_by_name: profiles.get(row.submitted_by) ?? "Pengirim",
+        verified_by_name: row.verified_by
+          ? (profiles.get(row.verified_by) ?? null)
+          : null,
       }));
     },
 
-    async submitSession(input) {
-      const {
-        data: { user },
-      } = await client.auth.getUser();
-      if (!user) throw new Error("Anda belum masuk.");
-
-      // Retry can occur after an admin correction or master deactivation.
-      // Read under caller RLS before revalidating the original insert payload.
-      const { data: saved, error: savedError } = await client
-        .from("sessions")
-        .select("*")
-        .eq("id", input.id)
-        .maybeSingle();
-      if (savedError) throw savedError;
-      if (saved) return { session: saved as SessionRecord, wasDuplicate: true };
-
-      const { data, error } = await client
-        .from("sessions")
-        .insert({
-          id: input.id,
-          therapist_id: user.id,
-          client_id: input.client_id,
-          service_type_id: input.service_type_id,
-          service_date: input.service_date,
-          duration_minutes: input.duration_minutes,
-          attendance_code: input.attendance_code ?? "hadir",
-        })
-        .select("*")
-        .single();
-
-      if (!error && data) {
-        return { session: data as SessionRecord, wasDuplicate: false };
-      }
-
-      // Idempotent retry: primary key conflict (23505) -> read back existing row
-      if (error && error.code === "23505") {
-        const { data: existing, error: readErr } = await client
-          .from("sessions")
-          .select("*")
-          .eq("id", input.id)
-          .single();
-        if (readErr || !existing) {
-          throw new Error(
-            "Permintaan ganda terdeteksi, namun data sesi gagal dibaca kembali.",
-          );
-        }
-        return { session: existing as SessionRecord, wasDuplicate: true };
-      }
-
-      throw error ?? new Error("Gagal menyimpan sesi.");
+    async submitSession() {
+      return replaced("submitSessionV3");
     },
 
-    async correctSession(input) {
-      const { data, error } = await client.rpc("admin_correct_session", {
-        p_session_id: input.session_id,
-        p_expected_updated_at: input.expected_updated_at,
-        p_therapist_id: input.therapist_id,
-        p_client_id: input.client_id,
-        p_service_type_id: input.service_type_id,
-        p_service_date: input.service_date,
-        p_duration_minutes: input.duration_minutes,
-        p_attendance_code: input.attendance_code ?? null,
-        p_admin_note: input.admin_note ?? null,
-      });
-
-      if (error) throw error;
-      return data as SessionRecord;
+    async correctSession() {
+      return replaced("correctSessionV3");
     },
 
     async verifySession(sessionId, expectedUpdatedAt) {
