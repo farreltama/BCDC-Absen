@@ -35,7 +35,8 @@ beforeAll(async () => {
     insert into auth.users values ('${admin}','admin-test@example.com'),
       ('${a}','terapis-a-test@example.com'),('${b}','terapis-b-test@example.com'),
       ('10000000-0000-4000-8000-000000000004','finance-test@example.com');`);
-  for (const name of readdirSync('supabase/migrations').filter(name => name.endsWith('.sql')).sort()) {
+  // Phase 2 scenarios run on 0001-0003; 0004 is covered by tests/database-phase3.test.ts.
+  for (const name of readdirSync('supabase/migrations').filter(name => name.endsWith('.sql') && name < '0004').sort()) {
     // gen_random_uuid is built into Postgres; pgcrypto is not needed by these tests.
     await db.exec(readFileSync(`supabase/migrations/${name}`, 'utf8')
       .replace('create extension if not exists pgcrypto;', ''));

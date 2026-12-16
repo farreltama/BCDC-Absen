@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "description": "Vektor uji bersama TypeScript (src/domain) dan SQL (PGlite). Sumber: docs/PHASE3_SPEC.md bagian 4. Semua nominal Rupiah bulat. Nama bidang memakai snake_case agar mudah dibaca dari SQL.",
+  "per_jam": {
+    "tarif_per_jam": 300000,
+    "tarif_per_menit": 5000,
+    "toleransi_menit": 0,
+    "cases": [
+      { "durasi": 30, "total": 150000 },
+      { "durasi": 45, "total": 225000 },
+      { "durasi": 59, "total": 295000 },
+      { "durasi": 60, "total": 300000 },
+      { "durasi": 75, "total": 375000 },
+      { "durasi": 90, "total": 450000 },
+      { "durasi": 100, "total": 500000 },
+      { "durasi": 120, "total": 600000 },
+      { "durasi": 130, "total": 650000 }
+    ]
+  },
+  "per_jam_variants": [
+    {
+      "name": "tambahan dibatasi satu jam penuh",
+      "tarif_per_jam": 300000,
+      "tarif_per_menit": 6000,
+      "toleransi_menit": 0,
+      "cases": [
+        { "durasi": 55, "total": 300000 },
+        { "durasi": 115, "total": 600000 }
+      ]
+    },
+    {
+      "name": "toleransi 10 menit",
+      "tarif_per_jam": 300000,
+      "tarif_per_menit": 5000,
+      "toleransi_menit": 10,
+      "cases": [
+        { "durasi": 70, "total": 300000 },
+        { "durasi": 75, "total": 325000 }
+      ]
+    }
+  ],
+  "package_totals": [
+    {
+      "name": "Adi: klien baru, TW 8 sesi",
+      "billing_unit": "per_sesi",
+      "rate": 225000,
+      "quota": 8,
+      "duration_per_session": 60,
+      "registration_fee": 200000,
+      "overtime_total": 0,
+      "expected": { "base": 1800000, "registration": 200000, "overtime": 0, "effective": 2000000 }
+    },
+    {
+      "name": "klien lama, paket kedua tanpa registrasi",
+      "billing_unit": "per_sesi",
+      "rate": 225000,
+      "quota": 8,
+      "duration_per_session": 60,
+      "registration_fee": 0,
+      "overtime_total": 0,
+      "expected": { "base": 1800000, "registration": 0, "overtime": 0, "effective": 1800000 }
+    },
+    {
+      "name": "konseling per jam, 4 sesi x 60 menit",
+      "billing_unit": "per_jam",
+      "rate": 300000,
+      "tarif_per_menit": 5000,
+      "toleransi_menit": 0,
+      "quota": 4,
+      "duration_per_session": 60,
+      "registration_fee": 0,
+      "overtime_total": 0,
+      "expected": { "base": 1200000, "registration": 0, "overtime": 0, "effective": 1200000 }
+    },
+    {
+      "name": "konseling per jam, 2 sesi x 90 menit",
+      "billing_unit": "per_jam",
+      "rate": 300000,
+      "tarif_per_menit": 5000,
+      "toleransi_menit": 0,
+      "quota": 2,
+      "duration_per_session": 90,
+      "registration_fee": 0,
+      "overtime_total": 0,
+      "expected": { "base": 900000, "registration": 0, "overtime": 0, "effective": 900000 }
+    },
+    {
+      "name": "per menit, 4 sesi x 45 menit",
+      "billing_unit": "per_menit",
+      "rate": 5000,
+      "quota": 4,
+      "duration_per_session": 45,
+      "registration_fee": 0,
+      "overtime_total": 0,
+      "expected": { "base": 900000, "registration": 0, "overtime": 0, "effective": 900000 }
+    },
+    {
+      "name": "konseling dengan overtime terkonfirmasi",
+      "billing_unit": "per_jam",
+      "rate": 300000,
+      "tarif_per_menit": 5000,
+      "toleransi_menit": 0,
+      "quota": 4,
+      "duration_per_session": 60,
+      "registration_fee": 0,
+      "overtime_total": 75000,
+      "expected": { "base": 1200000, "registration": 0, "overtime": 75000, "effective": 1275000 }
+    }
+  ],
+  "billed_duration": [
+    { "name": "lebih pendek dari paket tetap ditagih durasi paket", "actual": 45, "package": 60, "overtime_billed": false, "expected_billed": 60, "expected_work": 45 },
+    { "name": "lebih pendek, overtime dicentang tetap durasi paket", "actual": 45, "package": 60, "overtime_billed": true, "expected_billed": 60, "expected_work": 45 },
+    { "name": "overtime ditagihkan", "actual": 75, "package": 60, "overtime_billed": true, "expected_billed": 75, "expected_work": 75 },
+    { "name": "overtime tidak ditagihkan", "actual": 75, "package": 60, "overtime_billed": false, "expected_billed": 60, "expected_work": 75 }
+  ],
+  "counseling_overtime": [
+    {
+      "name": "75 menit ditagihkan",
+      "tarif_per_jam": 300000,
+      "tarif_per_menit": 5000,
+      "toleransi_menit": 0,
+      "package_duration": 60,
+      "actual": 75,
+      "overtime_billed": true,
+      "expected_session_charge": 375000,
+      "expected_overtime_extra": 75000
+    },
+    {
+      "name": "75 menit tidak ditagihkan",
+      "tarif_per_jam": 300000,
+      "tarif_per_menit": 5000,
+      "toleransi_menit": 0,
+      "package_duration": 60,
+      "actual": 75,
+      "overtime_billed": false,
+      "expected_session_charge": 300000,
+      "expected_overtime_extra": 0
+    }
+  ],
+  "registration": [
+    { "name": "paket pertama klien baru", "prior_packages": 0, "fee": 200000, "expected": 200000 },
+    { "name": "paket kedua di hari yang sama", "prior_packages": 1, "fee": 200000, "expected": 0 },
+    { "name": "klien berhenti lalu daftar lagi (paket lama dihentikan)", "prior_packages": 1, "fee": 200000, "expected": 0 }
+  ],
+  "session_codes": {
+    "uses_quota": { "hadir": true, "ganti": true, "hangus": true, "izin": false, "hutang": false },
+    "recognizes_revenue": { "hadir": true, "ganti": true, "hangus": true, "izin": false, "hutang": false },
+    "who_may_submit_as_therapist": { "hadir": true, "ganti": true, "hangus": false, "izin": false, "hutang": false }
+  },
+  "session_summaries": [
+    { "name": "hutang lalu pengganti: dihitung sekali", "rate": 225000, "codes": ["hutang", "ganti"], "expected": { "quota_used": 1, "recognized": 225000 } },
+    { "name": "hutang berubah menjadi hangus: dihitung sekali", "rate": 225000, "codes": ["hangus"], "expected": { "quota_used": 1, "recognized": 225000 } },
+    { "name": "hutang belum terselesaikan: nol", "rate": 225000, "codes": ["hadir", "hutang"], "expected": { "quota_used": 1, "recognized": 225000 } },
+    { "name": "izin tidak memakai kuota", "rate": 225000, "codes": ["izin", "hadir"], "expected": { "quota_used": 1, "recognized": 225000 } },
+    { "name": "campuran", "rate": 225000, "codes": ["hadir", "hutang", "ganti", "hadir", "hangus", "izin"], "expected": { "quota_used": 4, "recognized": 900000 } }
+  ],
+  "evaluation": {
+    "code": "E",
+    "rate": 275000,
+    "billable": true,
+    "consumes_quota": false,
+    "codes": ["hadir"],
+    "expected": { "quota_used": 0, "recognized": 275000 }
+  },
+  "work_hours": [
+    { "name": "hadir memakai durasi aktual", "code": "hadir", "scheduled": 60, "actual": 45, "expected": 45 },
+    { "name": "ganti memakai durasi aktual", "code": "ganti", "scheduled": 60, "actual": 50, "expected": 50 },
+    { "name": "hangus memakai durasi jadwal awal", "code": "hangus", "scheduled": 60, "actual": null, "expected": 60 },
+    { "name": "izin tidak dihitung", "code": "izin", "scheduled": 60, "actual": null, "expected": 0 },
+    { "name": "hutang tidak dihitung", "code": "hutang", "scheduled": 60, "actual": null, "expected": 0 }
+  ],
+  "payment_status": [
+    { "paid": 0, "effective": 2000000, "expected": "belum_bayar" },
+    { "paid": 500000, "effective": 2000000, "expected": "cicilan" },
+    { "paid": 2000000, "effective": 2000000, "expected": "lunas" },
+    { "paid": 2100000, "effective": 2000000, "expected": "lunas" },
+    { "paid": 2000000, "effective": 2075000, "expected": "cicilan" }
+  ],
+  "daily_limit": {
+    "max_minutes": 120,
+    "cases": [
+      { "name": "dua TW 60 menit oleh terapis berbeda", "existing": [{ "service": "TW", "minutes": 60 }], "incoming": { "service": "TW", "minutes": 60 }, "expected": { "ok": true } },
+      { "name": "tambahan 30 menit melewati 120", "existing": [{ "service": "TW", "minutes": 60 }, { "service": "TW", "minutes": 60 }], "incoming": { "service": "TW", "minutes": 30 }, "expected": { "ok": false, "reason": "DAILY_LIMIT" } },
+      { "name": "beda jenis layanan di hari yang sama", "existing": [{ "service": "TW", "minutes": 60 }], "incoming": { "service": "SI", "minutes": 30 }, "expected": { "ok": false, "reason": "MIXED_SERVICE" } },
+      { "name": "satu sesi tepat 120 menit", "existing": [], "incoming": { "service": "TW", "minutes": 120 }, "expected": { "ok": true } },
+      { "name": "satu sesi 121 menit", "existing": [], "incoming": { "service": "TW", "minutes": 121 }, "expected": { "ok": false, "reason": "DAILY_LIMIT" } },
+      { "name": "empat sesi identik 30 menit tetap boleh", "existing": [{ "service": "TW", "minutes": 30 }, { "service": "TW", "minutes": 30 }, { "service": "TW", "minutes": 30 }], "incoming": { "service": "TW", "minutes": 30 }, "expected": { "ok": true } }
+    ]
+  },
+  "payment_split": [
+    { "name": "terbagi sama dengan transfer", "amount": 2000000, "allocations": [1100000, 900000], "expected": { "ok": true } },
+    { "name": "kurang dari transfer", "amount": 2000000, "allocations": [1000000, 900000], "expected": { "ok": false, "reason": "ALLOCATION_MISMATCH" } },
+    { "name": "satu paket penuh", "amount": 500000, "allocations": [500000], "expected": { "ok": true } },
+    { "name": "alokasi nol ditolak", "amount": 500000, "allocations": [500000, 0], "expected": { "ok": false, "reason": "INVALID_ALLOCATION" } },
+    { "name": "tanpa alokasi ditolak", "amount": 500000, "allocations": [], "expected": { "ok": false, "reason": "ALLOCATION_MISMATCH" } },
+    { "name": "nominal transfer nol ditolak", "amount": 0, "allocations": [0], "expected": { "ok": false, "reason": "INVALID_AMOUNT" } }
+  ],
+  "accrual": [
+    {
+      "name": "Adi lunas Januari, 3 sesi Januari dan 5 sesi Februari",
+      "packages": [
+        {
+          "id": "adi",
+          "rate": 225000,
+          "quota": 8,
+          "registration_fee": 200000,
+          "overtime_total": 0,
+          "start_month": "2027-01",
+          "months": [
+            { "month": "2027-01", "sessions": 3, "cash": 2000000 },
+            { "month": "2027-02", "sessions": 5, "cash": 0 }
+          ]
+        }
+      ],
+      "expected": {
+        "2027-01": { "cash_in": 2000000, "recognized": 875000, "receivable": 0, "deferred": 1125000, "remaining_quota": 5 },
+        "2027-02": { "cash_in": 0, "recognized": 1125000, "receivable": 0, "deferred": 0, "remaining_quota": 0 }
+      }
+    },
+    {
+      "name": "Adi bayar sebagian Januari",
+      "packages": [
+        {
+          "id": "adi",
+          "rate": 225000,
+          "quota": 8,
+          "registration_fee": 200000,
+          "overtime_total": 0,
+          "start_month": "2027-01",
+          "months": [{ "month": "2027-01", "sessions": 3, "cash": 500000 }]
+        }
+      ],
+      "expected": {
+        "2027-01": { "cash_in": 500000, "recognized": 875000, "receivable": 375000, "deferred": 0, "remaining_quota": 5, "remaining_billing": 1500000 }
+      }
+    },
+    {
+      "name": "kelebihan bayar paket B tidak menutup piutang paket A",
+      "packages": [
+        {
+          "id": "A",
+          "rate": 100000,
+          "quota": 1,
+          "registration_fee": 0,
+          "overtime_total": 0,
+          "start_month": "2027-01",
+          "months": [{ "month": "2027-01", "sessions": 1, "cash": 0 }]
+        },
+        {
+          "id": "B",
+          "rate": 100000,
+          "quota": 1,
+          "registration_fee": 0,
+          "overtime_total": 0,
+          "start_month": "2027-01",
+          "months": [{ "month": "2027-01", "sessions": 0, "cash": 100000 }]
+        }
+      ],
+      "expected": {
+        "2027-01": { "cash_in": 100000, "recognized": 100000, "receivable": 100000, "deferred": 100000, "remaining_quota": 1 }
+      }
+    }
+  ]
+}
