@@ -2,6 +2,28 @@
 
 Pertanyaan untuk dibuktikan dalam sepuluh menit adalah bagaimana admin menelusuri nilai jasa satu klien sampai ke catatan terapis dan membandingkannya dengan uang yang diterima.
 
+## Jalur presentasi yang dipilih pada 8 Desember
+
+Presenter berbagi satu layar dan berganti peran di profil browser yang sama. Buka [Preview demo](https://bcdc-absen-git-demo-fase2-farreltamas-projects.vercel.app) dengan akun Vercel yang memiliki akses proyek. Pemegang saham cukup menonton. Penguji yang ditunjuk dapat memakai akses Vercel pribadi. Akun contoh di layar login hanya untuk simulasi. Jika penguji perlu petunjuk masuk, sampaikan pribadi. Jangan gunakan kredensial klinik.
+
+### Naskah untuk Preview browser pada commit 9ff9b9b
+
+Gunakan profil browser baru agar data latihan sebelumnya tidak ikut terhitung. Pilih Desember 2026 pada tiap laporan. Demo menyimpan perubahan di browser tersebut. Kondisi awal Klien Fiktif A adalah dua sesi Hadir pada 10 Desember (45 + 60 menit), jasa Rp240.000 dan kas Rp0. Klien B memiliki satu sesi menunggu pada 12 Desember.
+
+| Menit | Peran dan tindakan | Hasil yang perlu ditunjukkan |
+|---|---|---|
+| 0–2 | Admin membuka Absensi Bulanan dan memperlihatkan dua hasil A pada 10 Desember serta satu jadwal mingguan. | Jadwal dan hasil dapat dibaca terpisah. |
+| 2–4 | Terapis A membuat tiga sesi TW untuk A pada **1 Desember**, masing-masing 30, 30 dan 45 menit. Pilih input baru setiap kali. | Tiga ID untuk klien dan tanggal yang sama. Setelah admin masuk, sel 1 Desember menampilkan +1 dan antrean seluruh klinik berisi empat catatan. |
+| 4–6 | Admin mengoreksi sesi 45 menjadi 50 menit, lalu hanya memverifikasi sesi tersebut. Terapis A membuka notifikasi dan menandai keduanya dibaca. | Dua notifikasi, badge 2 → 0. Tersisa tiga catatan menunggu. |
+| 6–8 | Finance membuka rincian Pendapatan Jasa A dan menelusuri ketiga hasil terverifikasi. | 3 sesi, 155 menit, jasa Rp360.000. Dua sesi 30 menit yang menunggu belum masuk. |
+| 8–10 | Finance mencatat dua transaksi A untuk tagihan Desember, transfer Rp300.000 dan tunai Rp100.000 diterima 1 Desember. Void pembayaran tunai dengan alasan “contoh transaksi ganda”. | Kas Rp400.000 → Rp300.000. Selisih jasa dikurangi kas berubah dari −Rp40.000 menjadi Rp60.000. Baris tunai tetap terlihat beserta alasan void. |
+
+### Tinjauan bisnis atas laporan QA
+
+Skenario 1–3 menelusuri akun, input, koreksi dan verifikasi. Skenario 4–6 menguji stabilitas harga historis, perbedaan Hangus dan Izin, serta rekonsiliasi kas. Skenario 7–9 menguji batas akses dan masa berlaku jadwal. Kesembilan skenario sesuai dengan kontrak. Pada laporan integrasi 065bff0, kolom bukti untuk skenario 1–9 dan demo masih kosong. Checklist akses berbasis server tetap perlu diuji pada Supabase hosted.
+
+Dataset 15 catatan dan naskah berikut menjadi acuan untuk lingkungan yang sudah diisi seed Desember lengkap. Total akhirnya Rp1.920.000 jasa dan Rp1.500.000 kas. Pada Preview browser dengan tiga catatan awal, gunakan angka pada tabel di atas.
+
 ## Data awal untuk Database
 
 Gunakan tiga klien fiktif bernama **Demo Awan Kertas (A)**, **Demo Bulan Kertas (B)** dan **Demo Bintang Kertas (C)**. Siapkan satu admin dan satu finance demo serta tiga akun klinis di bawah. Semua harga berikut adalah **contoh, bukan harga resmi**. Gunakan ID tetap per baris saat menyiapkan ulang demo.

@@ -1,5 +1,16 @@
 # Spesifikasi Fase 2 BCDC-Absen
 
+> **Digantikan sebagian oleh Fase 3.** Acuan yang berlaku adalah [PHASE3_SPEC.md](PHASE3_SPEC.md) (disetujui 14 Des 2026). Bila bertentangan, Fase 3 yang menang.
+>
+> Bagian yang **tidak berlaku lagi**:
+>
+> - **Hutang** tidak lagi dihitung sebagai sesi terlaksana atau pendapatan. Hutang adalah kewajiban klinik memberi sesi pengganti (R5).
+> - **Jadwal awal mingguan berulang** (`client_schedules`, `valid_from`/`valid_to`) diganti jadwal **tanggal spesifik per paket** (R4).
+> - **Tanpa batas harian** diganti batas **maks. 120 menit dan satu jenis layanan per klien per hari** (R6).
+> - **Sesi terverifikasi hanya-baca** diganti: boleh dikoreksi sampai bulannya di-closing, lalu lewat adjustment (R13).
+> - **Pembayaran per klien dan bulan tagihan** (Nilai Jasa − Uang Masuk) diganti pembayaran **per paket** dan akrual Kas Masuk, Pendapatan Diakui, Piutang, Diterima di Muka (R9–R10).
+> - **Nominal yang terbaca terapis** (harga layanan, `unit_price`) dilarang. Terapis tidak melihat nominal apa pun (R12).
+
 ## Cara kerja di klinik
 
 **Terapis dan psikolog** masuk dengan username pribadi. Sesudah melayani klien yang ditugaskan, pilih tanggal layanan, jenis layanan, Hadir atau Ganti, dan menit aktual. Catatan langsung muncul sebagai **Menunggu verifikasi**. Di Sesi Saya, terapis bisa mengikuti hasil pemeriksaan. Buka notifikasi untuk melihat apa yang dikoreksi dan kapan sesi diverifikasi.
