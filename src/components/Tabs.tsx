@@ -14,7 +14,7 @@ export function Tabs({ label, tabs, active, onChange }: TabsProps) {
           type="button"
           aria-current={tab.id === active ? 'page' : undefined}
           onClick={() => onChange(tab.id)}
-          className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${
+          className={`min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${
             tab.id === active ? 'bg-teal-600 text-white' : 'text-slate-700 hover:bg-slate-100'
           }`}
         >

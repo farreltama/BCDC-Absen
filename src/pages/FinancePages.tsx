@@ -44,7 +44,7 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
       {feedback}
       {report && (
         <>
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {kpis.map((k) => (
               <button key={k.key} type="button" className="clinic-item text-left" onClick={() => setKpi(k)}>
                 <span>{k.label}</span>

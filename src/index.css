@@ -40,7 +40,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .app-header { box-shadow: 0 4px 24px rgba(27, 47, 102, .05); }
 .brand-mark { box-shadow: 0 5px 14px rgba(34, 72, 154, .22); }
 .app-nav { scrollbar-width: thin; }
-.app-nav > button { flex-shrink: 0; white-space: nowrap; min-height: 38px; }
+.app-nav > button { flex-shrink: 0; white-space: nowrap; min-height: 2.5rem; }
 .page-wrap { min-height: calc(100vh - 90px); }
 
 .page-intro {
@@ -216,6 +216,7 @@ button.text-action:hover { text-decoration: underline; }
   margin: auto;
   width: min(94vw, 34rem);
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   border: 1px solid #e2e8f0;
   border-radius: 1rem;
@@ -419,7 +420,7 @@ button.text-action:hover { text-decoration: underline; }
 /* Fase 3: kalender per paket */
 .sheet { border-collapse: collapse; font-size: .75rem; }
 .sheet th, .sheet td { border: 1px solid #e2e8f0; padding: .25rem .4rem; text-align: center; white-space: nowrap; }
-.sheet .sheet-name { position: sticky; left: 0; z-index: 1; background: #fff; text-align: left; max-width: 9rem; white-space: normal; }
+.sheet .sheet-name { position: sticky; left: 0; z-index: 1; background: #fff; text-align: left; min-width: 6.5rem; max-width: 9rem; white-space: normal; }
 .sheet .sheet-name small { display: block; font-weight: 400; color: #64748b; }
 .sheet-cell { display: inline-flex; gap: 2px; min-width: 2rem; min-height: 2rem; align-items: center; justify-content: center; }
 .link-number { min-width: 2rem; min-height: 2rem; text-decoration: underline; color: var(--bcdc-blue); }
@@ -430,3 +431,39 @@ button.text-action:hover { text-decoration: underline; }
 .code-izin { background: var(--status-izin-bg); color: var(--status-izin); }
 .code-hutang { background: var(--status-hutang-bg); color: var(--status-hutang); }
 .code-hangus { background: var(--status-hangus-bg); color: var(--status-hangus); }
+
+/* Tampilan HP: target sentuh minimal 40px, teks panjang tidak melebar keluar layar */
+.clinic-tabs button, .clinic-item > header button, .clinic-item .actions button,
+.clinic-dialog > header button, button.primary {
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+}
+button.text-action { min-height: 2.5rem; display: inline-flex; align-items: center; }
+.clinic-filters input, .clinic-filters select,
+.clinic-field input, .clinic-field select, .clinic-field textarea,
+.clinic-form input:not([type="checkbox"]), .clinic-form select { min-height: 2.5rem; }
+.clinic-form input[type="checkbox"] { width: 1.25rem; height: 1.25rem; }
+details.clinic-item > summary { min-height: 2.5rem; padding: .5rem 0; cursor: pointer; }
+.clinic-item p, .clinic-item strong, .clinic-item summary, .clinic-item span,
+.clinic-panel > header h2, .clinic-dialog > header h2, .page-intro h1 { overflow-wrap: anywhere; }
+.clinic-dialog > header h2 { min-width: 0; }
+
+@media (pointer: coarse) {
+  .sheet td button, .link-number, .sheet-cell { min-width: 2.5rem; min-height: 2.5rem; }
+}
+
+@media (max-width: 640px) {
+  /* 16px mencegah iPhone memperbesar layar saat isian disentuh */
+  .clinic-filters input, .clinic-filters select,
+  .clinic-field input, .clinic-field select, .clinic-field textarea,
+  .clinic-form input:not([type="checkbox"]), .clinic-form select, .clinic-form textarea { font-size: 1rem; }
+  .clinic-filters > label { flex: 1 1 9rem; }
+  .clinic-filters > label select, .clinic-filters > label input { width: 100%; }
+  .clinic-form button.primary { width: 100%; }
+  .clinic-panel { padding: 1rem; }
+  .clinic-dialog { width: calc(100vw - 1.5rem); max-height: 92dvh; padding: 1rem; }
+  .sheet .sheet-name { max-width: 7.5rem; }
+}
