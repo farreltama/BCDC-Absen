@@ -1,4 +1,5 @@
 import { DashboardCharts } from '../components/DashboardCharts';
+import { EvaluationReminders } from '../components/EvaluationReminders';
 import { TherapistReports } from '../components/TherapistReports';
 import { FinanceReportPage } from './FinancePages';
 
@@ -9,6 +10,7 @@ export function DashboardPage() {
       title="Dashboard"
       renderExtra={(period) => (
         <>
+          <EvaluationReminders />
           <DashboardCharts {...period} />
           <TherapistReports {...period} />
         </>

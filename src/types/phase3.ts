@@ -550,6 +550,23 @@ export interface AttendanceTrendPoint {
   hangus: number;
 }
 
+/** report_evaluation_due (0012): clients that should get an Evaluasi now. No money. */
+export interface EvaluationDue {
+  client_id: string;
+  client_name: string;
+  /** akhir_paket: quota used up without a later Evaluasi. berkala: the clinic interval was reached. */
+  reason: "akhir_paket" | "berkala";
+  package_id: string | null;
+  service_code: string | null;
+  service_name: string | null;
+  sessions_since_evaluation: number | null;
+  interval_sessions: number | null;
+  last_session_date: string | null;
+  last_evaluation_date: string | null;
+  /** Unused units in the client's active Evaluasi packages (D1). 0 means a package must be created first. */
+  evaluation_units_left: number;
+}
+
 // -------------------------------------------------------------- notifications
 
 export interface TherapistNotification {

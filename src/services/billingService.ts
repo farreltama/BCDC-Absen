@@ -22,6 +22,7 @@ import type {
   CreateAdjustmentInput,
   CreatePackageInput,
   DeletePendingSessionInput,
+  EvaluationDue,
   LinkSessionToPackageInput,
   MonthClosing,
   MonthlyAttendanceV3,
@@ -93,6 +94,7 @@ export const DB = {
     therapistDiscrepancy: "report_therapist_discrepancy",
     serviceHours: "report_service_hours",
     attendanceTrend: "report_attendance_trend",
+    evaluationDue: "report_evaluation_due",
     markNotificationsRead: "mark_notifications_read",
   },
 } as const satisfies {
@@ -280,6 +282,8 @@ export interface BillingService {
   getMonthlyServiceHours(year: number, month: number): Promise<ServiceHoursRow[]>;
   /** Verified session counts per code for the `months` months ending at year/month, oldest first. */
   getAttendanceTrend(year: number, month: number, months?: number): Promise<AttendanceTrendPoint[]>;
+  /** Clients that should get an Evaluasi now (R14, Q2 assumptions). No money. */
+  getEvaluationDue(): Promise<EvaluationDue[]>;
   /** Therapist report vs admin record per therapist, traceable to sessions (no money). */
   getMonthlyTherapistDiscrepancy(year: number, month: number): Promise<TherapistDiscrepancy[]>;
   /** Without year/month: whole history. */
@@ -332,6 +336,7 @@ export const BILLING_METHOD_NAMES = [
   "getMonthlyTherapistDiscrepancy",
   "getMonthlyServiceHours",
   "getAttendanceTrend",
+  "getEvaluationDue",
   "getClientLedger",
   "listTherapistNotifications",
   "listNotificationsOfTherapist",
@@ -845,6 +850,9 @@ export function createSupabaseBillingService(
         p_month: monthStart(year, month),
         p_months: months,
       });
+    },
+    async getEvaluationDue() {
+      return rpc(rpcName.evaluationDue, {});
     },
     async getClientLedger(clientId, year, month) {
       return rpc(rpcName.clientLedger, {

@@ -1557,6 +1557,9 @@ isOneToOne: false
 "report_client_ledger":
 { Args: { "p_client_id": string,"p_month"?: string }; Returns: Json
                            },
+"report_evaluation_due":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "report_finance_month":
 { Args: { "p_month": string }; Returns: Json
                            },

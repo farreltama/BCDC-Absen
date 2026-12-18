@@ -129,3 +129,61 @@ it('lets admin read therapist notifications for the portal simulation, and nobod
   await db.exec('reset role');
   expect((await db.query<{ n: number }>('select count(*)::int n from public.notifications where read_at is not null')).rows[0].n).toBe(0);
 });
+
+// ---- Pengingat Evaluasi (0012, R14). Q2 is open, so the rules are conservative (see CATATAN_GELOMBANG2).
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const ago = (today: string, days: number) => iso(new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000));
+const monthOf = (date: string) => `${date.slice(0, 7)}-01`;
+
+it('reminds an Evaluasi at the end of a package, once, and not for old or stopped data (0012)', async () => {
+  await db.exec('reset role');
+  const today = (await db.query<{ d: string }>('select public.phase3_today()::text d')).rows[0].d;
+  const [C3, C4, C5] = [3, 4, 5].map(n => id(2, n));
+  const [P3, P4, P5, PE3] = [6, 7, 8, 9].map(n => id(5, n));
+  await db.query(`insert into public.clients(id,name,parent_phone) values ($1,'Klien Selesai','0813'),($2,'Klien Berkala','0814'),($3,'Klien Lama','0815')`, [C3, C4, C5]);
+  await db.query(`insert into public.therapist_clients(therapist_id,client_id) values ($1,$2),($1,$3),($1,$4)`, [ta, C3, C4, C5]);
+  await as(admin);
+  const d1 = ago(today, 6), d2 = ago(today, 4), old = ago(today, 120);
+  await call('admin_create_package', P3, C3, TW, 2, 60, monthOf(d1));
+  await record(20, P3, ta, C3, TW, d1, 60);
+  await record(21, P3, ta, C3, TW, d2, 60);
+  await call('admin_create_package', P5, C5, TW, 1, 60, monthOf(old));
+  await record(22, P5, ta, C5, TW, old, 60);
+
+  let due = await json('report_evaluation_due');
+  const mine = due.filter((r: any) => r.client_id === C3);
+  expect(mine).toHaveLength(1);
+  expect(mine[0]).toMatchObject({ reason: 'akhir_paket', package_id: P3, service_code: 'TW', last_session_date: d2, evaluation_units_left: 0, last_evaluation_date: null });
+  expect(due.filter((r: any) => r.client_id === C5)).toEqual([]); // finished more than 90 days ago
+  expect(due.filter((r: any) => r.reason === 'berkala')).toEqual([]); // interval not set
+
+  // Buying an Evaluasi package shows the unit; recording it clears the reminder.
+  await call('admin_create_package', PE3, C3, EV, 1, 60, monthOf(today));
+  due = await json('report_evaluation_due');
+  expect(due.find((r: any) => r.client_id === C3).evaluation_units_left).toBe(1);
+  await record(23, PE3, ta, C3, EV, today, 45);
+  due = await json('report_evaluation_due');
+  expect(due.filter((r: any) => r.client_id === C3)).toEqual([]);
+
+  // Periodic reminder: every 3 delivered sessions since the last Evaluasi, only when the interval is set.
+  await call('admin_create_package', P4, C4, TW, 8, 60, monthOf(ago(today, 20)));
+  await record(24, P4, ta, C4, TW, ago(today, 20), 60);
+  await record(25, P4, ta, C4, TW, ago(today, 19), 60);
+  await db.query('update public.clinic_settings set evaluation_interval_sessions=3');
+  expect((await json('report_evaluation_due')).filter((r: any) => r.client_id === C4)).toEqual([]); // 2 of 3
+  await record(26, P4, ta, C4, TW, ago(today, 18), 60);
+  const periodic = (await json('report_evaluation_due')).filter((r: any) => r.client_id === C4);
+  expect(periodic).toHaveLength(1);
+  expect(periodic[0]).toMatchObject({ reason: 'berkala', sessions_since_evaluation: 3, interval_sessions: 3, package_id: null });
+  await db.query('update public.clinic_settings set evaluation_interval_sessions=null');
+  expect((await json('report_evaluation_due')).filter((r: any) => r.reason === 'berkala')).toEqual([]);
+});
+
+it('keeps the Evaluasi reminder away from therapists and free of money', async () => {
+  await as(fin);
+  expect(Array.isArray(await json('report_evaluation_due'))).toBe(true);
+  await as(ta);
+  await fails(json('report_evaluation_due'), 'FORBIDDEN');
+  await as(admin);
+  expect(JSON.stringify(await json('report_evaluation_due'))).not.toMatch(/price|rate"|value|amount|fee|total/i);
+});
