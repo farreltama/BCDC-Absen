@@ -7,7 +7,7 @@ const golden = JSON.parse(readFileSync('tests/fixtures/billing-golden.json', 'ut
 const migrations = readdirSync('supabase/migrations').filter(n => n.endsWith('.sql')).sort();
 const load = (name: string) => readFileSync(`supabase/migrations/${name}`, 'utf8')
   .replace('create extension if not exists pgcrypto;', '');
-const bootstrap = `create role anon; create role authenticated; create schema auth;
+const bootstrap = `create role anon; create role authenticated; create role service_role bypassrls; create schema auth;
   create table auth.users(id uuid primary key);
   create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -415,4 +415,23 @@ it('gives anon no privilege on any public table, view, sequence or function (000
   expect((await db.query<any>(`select has_table_privilege('anon','public.anon_probe','SELECT') t,
     has_function_privilege('anon','public.anon_probe_fn()','EXECUTE') f`)).rows[0]).toEqual({ t: false, f: false });
   await db.exec('drop table public.anon_probe; drop function public.anon_probe_fn();');
+});
+
+it('grants service_role only SELECT and INSERT on profiles for admin-users create_account (0006)', async () => {
+  await as(null, true);
+  const privs = (await db.query<{ t: string; p: string }>(`
+    select table_name t, string_agg(privilege_type, ',' order by privilege_type) p
+    from information_schema.role_table_grants
+    where grantee='service_role' and table_schema='public' group by table_name`)).rows;
+  expect(privs).toEqual([{ t: 'profiles', p: 'INSERT,SELECT' }]);
+  const id = '0f000000-0000-4000-8000-000000000001';
+  await db.query('insert into auth.users values ($1)', [id]);
+  await db.exec('set role service_role');
+  const row = (await db.query<any>(`insert into public.profiles(id,display_name,role,username,is_active)
+    values ($1,'Akun Edge','terapis','akun.edge',true) returning *`, [id])).rows[0];
+  expect([row.username, row.employment_status]).toEqual(['akun.edge', 'aktif']);
+  await expect(db.query(`update public.profiles set is_active=false where id=$1`, [id])).rejects.toThrow('permission denied');
+  await db.exec('reset role');
+  await db.query('delete from public.profiles where id=$1', [id]);
+  await db.query('delete from auth.users where id=$1', [id]);
 });
