@@ -48,6 +48,11 @@ begin
   end loop;
   admin_id:=actors[1];
   perform set_config('request.jwt.claim.sub',admin_id::text,true);
+  -- The fixture loads January 2027 as a future test report. The admin future-date guard
+  -- (0008) is switched off only inside this transaction and switched back on at the end.
+  if exists(select 1 from pg_trigger where tgname='phase3_admin_future_guard') then
+    alter table public.sessions disable trigger phase3_admin_future_guard;
+  end if;
 
   for fixture in select * from (values
     (201,'TW','Terapi Wicara','terapi','per_sesi',225000,null::integer,true),
@@ -204,6 +209,9 @@ begin
       raise exception 'PHASE3_SEED_INVALID_CLOSING: December has pending sessions.';
     end if;
     insert into public.month_closings(month,closed_by,note) values('2026-12-01',admin_id,fixture_note);
+  end if;
+  if exists(select 1 from pg_trigger where tgname='phase3_admin_future_guard') then
+    alter table public.sessions enable trigger phase3_admin_future_guard;
   end if;
 end;
 $$;

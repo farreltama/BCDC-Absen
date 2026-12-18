@@ -129,7 +129,9 @@ it('loads the Product fixture twice and matches monthly KPIs, attendance and wor
     await expect(db.query(`select admin_record_session(
       $1, p.id, $2, p.client_id, p.service_type_id, '2027-01-08', 60, 'hadir')
       from packages p where p.id=$3`, [fixtureId(421), fixtureId(4), fixtureId(306)]))
-      .rejects.toThrow('QUOTA_EXHAUSTED');
+      // Before 8 Jan 2027 (Asia/Jakarta) the admin future-date guard (0008) rejects first.
+      .rejects.toThrow(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) < '2027-01-08'
+        ? 'FUTURE_SERVICE_DATE' : 'QUOTA_EXHAUSTED');
     await expect(db.query(`select admin_correct_session(
       s.id,s.updated_at,s.therapist_id,s.package_id,s.service_type_id,s.service_date,45)
       from therapist_sessions s where s.id=$1`, [fixtureId(401)])).rejects.toThrow('MONTH_CLOSED');

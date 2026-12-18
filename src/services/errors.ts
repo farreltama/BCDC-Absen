@@ -65,6 +65,7 @@ const messages: Record<string, string> = {
     "Penyesuaian hanya untuk bulan yang sudah ditutup. Ubah datanya langsung.",
   ADJUSTMENT_REASON_REQUIRED: "Isi alasan penyesuaian.",
   INVALID_ADJUSTMENT: "Data penyesuaian tidak valid.",
+  ADJUSTMENT_PACKAGE_REQUIRED: "Adjustment wajib terhubung ke satu paket. Pilih paket yang dikoreksi.",
   GANTI_NOT_LINKED:
     "Tautkan sesi Ganti ke sesi Izin atau Hutang sebelum verifikasi.",
   THERAPIST_RESIGNED: "Akun terapis sudah tidak aktif (resign). Hubungi admin.",

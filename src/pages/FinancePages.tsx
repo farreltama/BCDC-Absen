@@ -246,11 +246,11 @@ function AdjustmentForm({ closings, packages, onClose, done }: { closings: Month
       onClose={onClose}
       done={done}
       save={(f) => {
-        const packageId = value(f, 'package') || null;
+        const packageId = value(f, 'package');
         return dataService.createAdjustment({
           id,
           referenced_month: value(f, 'month'),
-          target_type: packageId ? 'package' : 'other',
+          target_type: 'package',
           target_id: packageId,
           amount_delta: Number(value(f, 'amount')),
           reason: value(f, 'reason'),
@@ -269,8 +269,8 @@ function AdjustmentForm({ closings, packages, onClose, done }: { closings: Month
       </label>
       <label>
         Paket yang dikoreksi
-        <select name="package">
-          <option value="">Tanpa paket (lainnya)</option>
+        <select name="package" required>
+          <option value="">Pilih paket</option>
           {packages.map((p, i) => (
             <option key={p.package_id} value={p.package_id}>
               {p.client_name} · paket {packages.slice(0, i + 1).filter((x) => x.client_id === p.client_id).length}

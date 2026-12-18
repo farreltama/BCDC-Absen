@@ -259,6 +259,13 @@ it('reports cross-month accrual for the Adi example, then closes the month and u
   await fails(call('admin_create_adjustment', pay(300), '2026-11-01', 'package', PADI, -1000, 'x', '2026-12-01'), 'MONTH_NOT_CLOSED');
   await fails(call('admin_create_adjustment', pay(300), '2026-10-01', 'package', PADI, -1000, ' ', '2026-12-01'), 'ADJUSTMENT_REASON_REQUIRED');
   await fails(call('admin_create_adjustment', pay(300), '2026-10-01', 'package', PADI, -1000, 'x', '2026-10-01'), 'MONTH_CLOSED');
+  // 0008: every new adjustment needs a package; 'other' points to a package via target_id.
+  await fails(call('admin_create_adjustment', pay(301), '2026-10-01', 'other', null, -1000, 'x', '2026-12-01'), 'ADJUSTMENT_PACKAGE_REQUIRED');
+  await fails(call('admin_create_adjustment', pay(301), '2026-10-01', 'package', pk(99), -1000, 'x', '2026-12-01'), 'ADJUSTMENT_PACKAGE_REQUIRED');
+  await as(admin, true);
+  await fails(db.query(`insert into public.adjustments(id,effective_month,referenced_month,target_type,amount_delta,reason,created_by)
+    values ($1,'2026-12-01','2026-10-01','other',1,'x',$2)`, [pay(302), admin]), 'adjustments_package_required');
+  await as(admin);
   await call('admin_create_adjustment', pay(300), '2026-10-01', 'session', sid(20), -25000, 'Diskon Oktober', '2026-12-01');
   expect(pkgReport(await finance('2026-10-01'), PADI).recognized).toBe(want['2027-01'].recognized);
   expect(pkgReport(await finance('2026-12-01'), PADI).recognized).toBe(-25000);
@@ -434,4 +441,33 @@ it('grants service_role only SELECT and INSERT on profiles for admin-users creat
   await db.exec('reset role');
   await db.query('delete from public.profiles where id=$1', [id]);
   await db.query('delete from auth.users where id=$1', [id]);
+});
+
+it('rejects future hadir/ganti/hangus for admins but keeps izin/hutang and legacy rows (0008)', async () => {
+  await as(admin, true);
+  const today = (await db.query<{ d: string }>(`select public.phase3_today()::text d`)).rows[0].d;
+  const future = (await db.query<{ d: string }>(`select (public.phase3_today()+1)::text d`)).rows[0].d;
+  const F = pk(60);
+  await db.exec('reset role');
+  await db.query(`insert into public.clients(id,name) values ($1,'Klien Masa Depan')`, [c(60)]);
+  await db.query(`insert into public.therapist_clients(therapist_id,client_id) values ($1,$2)`, [ta, c(60)]);
+  await as(admin);
+  await call('admin_create_package', F, c(60), TW, 4, 60, today.slice(0, 8) + '01');
+  for (const code of ['hadir', 'ganti', 'hangus'])
+    await fails(record(sid(600), F, ta, c(60), TW, future, code === 'hangus' ? 0 : 60, code), 'FUTURE_SERVICE_DATE');
+  // Izin is still allowed in the future for admins (current rule, unchanged).
+  await record(sid(601), F, ta, c(60), TW, future, 0, 'izin');
+  // A legacy verified future row (written before 0008) stays; re-verifying or moving it is checked.
+  await db.exec('reset role');
+  await db.query(`alter table public.sessions disable trigger phase3_admin_future_guard`);
+  await as(admin);
+  await record(sid(602), F, ta, c(60), TW, future, 60, 'hadir');
+  await db.exec('reset role');
+  await db.query(`alter table public.sessions enable trigger phase3_admin_future_guard`);
+  await as(admin);
+  // admin_record_session stores it verified. Touching it keeps legacy data unless date/code change.
+  await call('admin_correct_session', sid(602), await ver(sid(602)), ta, F, TW, future, 45, null, null, null, null, null);
+  await fails(call('admin_correct_session', sid(602), await ver(sid(602)), ta, F, TW, future, 0, 'hangus', null, null, null, null),
+    'FUTURE_SERVICE_DATE');
+  await call('admin_correct_session', sid(602), await ver(sid(602)), ta, F, TW, today, 60, null, null, null, null, null);
 });
