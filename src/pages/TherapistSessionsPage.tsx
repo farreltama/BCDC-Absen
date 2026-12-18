@@ -6,6 +6,8 @@ import { FormModal, value } from '../components/Form';
 import type { TherapistSession } from '../types/domain';
 import { codeLabels } from '../utils/calendar';
 import { formatDateId } from '../utils/recap';
+import { Badge, ServiceTag } from '../components/Ui';
+import { Pencil, Trash2 } from 'lucide-react';
 
 export function TherapistSessionsPage() {
   const { profile } = useAuth();
@@ -36,15 +38,20 @@ export function TherapistSessionsPage() {
 
   return (
     <section className="clinic-page">
-      <Intro title="Sesi Saya" />
+      <Intro title="Sesi saya" subtitle={data ? `${sessions.length} sesi` : undefined} />
       {picker}
       {feedback}
       {myPlans.length > 0 && (
         <details className="clinic-item">
-          <summary>Jadwal awal saya ({myPlans.length})</summary>
+          <summary>
+            <strong>Jadwal awal saya</strong> <span className="muted">{myPlans.length} jadwal</span>
+          </summary>
           {myPlans.map((s) => (
-            <p key={s.id}>
-              {formatDateId(s.scheduled_date)} · {clientName(packages.find((p) => p.id === s.package_id)?.client_id)} · {s.duration_minutes} menit
+            <p key={s.id} className="card-foot">
+              <span>
+                {formatDateId(s.scheduled_date)}, {clientName(packages.find((p) => p.id === s.package_id)?.client_id)}
+              </span>
+              <span>{s.duration_minutes} mnt</span>
             </p>
           ))}
         </details>
@@ -52,21 +59,32 @@ export function TherapistSessionsPage() {
       {data && sessions.length === 0 && <NoRows />}
       {sessions.map((s) => (
         <article key={s.id} className="clinic-item">
-          <strong>
-            {formatDateId(s.service_date)} · {clientName(s.client_id)}
-          </strong>
-          <p>
-            {services.find((x) => x.id === s.service_type_id)?.code} · {codeLabels[s.attendance_code]} · {s.duration_minutes} menit
-            {s.overtime_minutes ? ` · kelebihan ${s.overtime_minutes} menit` : ''} · {s.status === 'verified' ? 'Terverifikasi' : '⧗ Menunggu'}
-            {s.updated_by !== s.therapist_id && s.updated_by !== s.verified_by ? ' · Dikoreksi admin' : ''}
-          </p>
+          <div className="card-foot">
+            <span className="faint">{formatDateId(s.service_date)}</span>
+            <span className="flex flex-wrap gap-1">
+              {s.updated_by !== s.therapist_id && s.updated_by !== s.verified_by ? <Badge tone="info">Dikoreksi admin</Badge> : null}
+              {s.status === 'verified' ? <Badge tone="success">Terverifikasi</Badge> : <Badge tone="warning">Menunggu</Badge>}
+            </span>
+          </div>
+          <div className="card-head">
+            <div>
+              <p className="card-title">{clientName(s.client_id)}</p>
+              <p className="card-meta flex flex-wrap items-center gap-1.5">
+                <ServiceTag code={services.find((x) => x.id === s.service_type_id)?.code} /> {codeLabels[s.attendance_code]}
+                {s.overtime_minutes ? `, kelebihan ${s.overtime_minutes} menit` : ''}
+              </p>
+            </div>
+            <div className="card-side">
+              <span>{s.duration_minutes} mnt</span>
+            </div>
+          </div>
           {s.status === 'pending' && (
             <div className="actions">
               <button type="button" onClick={() => setDialog({ kind: 'edit', session: s })}>
-                Edit
+                <Pencil className="h-3.5 w-3.5" aria-hidden /> Ubah
               </button>
               <button type="button" onClick={() => setDialog({ kind: 'delete', session: s })}>
-                Hapus
+                <Trash2 className="h-3.5 w-3.5" aria-hidden /> Hapus
               </button>
             </div>
           )}
@@ -74,7 +92,7 @@ export function TherapistSessionsPage() {
       ))}
       {dialog?.kind === 'edit' && editing && (
         <FormModal
-          title="Edit sesi"
+          title="Ubah sesi"
           onClose={() => setDialog(null)}
           done={done}
           save={(f) =>

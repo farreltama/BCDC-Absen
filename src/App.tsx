@@ -8,7 +8,6 @@ import {
   Database,
   LogOut,
   PlusCircle,
-  ShieldCheck,
   Wallet,
 } from 'lucide-react';
 import { LoadingState } from './components/StateFeedback';
@@ -16,6 +15,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { dataService } from './services/dataService';
 import { configurationError } from './lib/supabase';
 import { Tabs } from './components/Tabs';
+import { BcdcLogo } from './components/Brand';
 import type { AttendanceView } from './pages/AttendancePage';
 import { NAV, formatRoute, parseHash, type Route } from './utils/nav';
 
@@ -139,77 +139,82 @@ function AuthenticatedShell() {
     />
   ) : null;
 
+  const initials = profile.display_name
+    .split(/\s+/)
+    .filter((w) => /^\p{L}/u.test(w))
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
+  const roleLabel = { admin: 'Admin', finance: 'Finance', terapis: 'Terapis' }[profile.role] ?? profile.role;
+
+  const navButtons = (variant: 'top' | 'bottom') =>
+    navItems.map((item) => {
+      const Icon = item.icon;
+      const active = route.page === item.id;
+      return (
+        <button
+          key={item.id}
+          type="button"
+          aria-current={active ? 'page' : undefined}
+          onClick={() => navigate(item.id)}
+          className={variant === 'top' ? 'topnav-item' : 'bottomnav-item'}
+        >
+          <span className="relative inline-flex">
+            <Icon className={variant === 'top' ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden />
+            {variant === 'bottom' && item.badge !== undefined && item.badge > 0 && <span className="nav-dot" aria-hidden />}
+          </span>
+          <span>{item.label}</span>
+          {variant === 'top' && item.badge !== undefined && item.badge > 0 && (
+            <span aria-label={`${item.badge} belum dibaca`} className="count-pill">
+              {item.badge}
+            </span>
+          )}
+          {variant === 'bottom' && item.badge !== undefined && item.badge > 0 && (
+            <span className="sr-only">{item.badge} belum dibaca</span>
+          )}
+        </button>
+      );
+    });
+
   return (
     <div className="app-shell min-h-screen">
-      <header className="app-header border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="brand-mark flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
+      <header className="app-header">
+        <div className="app-header-inner">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BcdcLogo size={34} />
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-base font-bold text-slate-900">
-                  BCDC <span className="font-medium text-teal-700">/ Absensi</span>
-                </span>
-                {dataService.mode === 'demo' ? (
-                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                    MODE DEMO
-                  </span>
-                ) : null}
+                <span className="truncate text-[15px] font-bold text-[var(--bcdc-ink)]">BCDC Absensi</span>
+                {dataService.mode === 'demo' ? <span className="badge badge-warning">Mode demo</span> : null}
               </div>
-              <p className="text-xs text-slate-500">
-                {profile.display_name} ·{' '}
-                <span className="font-medium capitalize text-slate-700">{profile.role}</span>
-              </p>
+              <p className="truncate text-xs text-[var(--bcdc-muted)]">Klinik terapi anak</p>
             </div>
           </div>
 
-          <nav aria-label="Navigasi utama" className="app-nav flex w-full items-center gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:pb-0">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = route.page === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => {
-                    navigate(item.id);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ${
-                    active ? 'bg-teal-600 text-white' : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span
-                      aria-label={`${item.badge} belum dibaca`}
-                      className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
-                        active ? 'bg-white text-teal-700' : 'bg-rose-600 text-white'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            >
-              <LogOut className="h-4 w-4" />
-              Keluar
-            </button>
+          <nav aria-label="Navigasi utama" className="topnav">
+            {navButtons('top')}
           </nav>
+
+          <div className="flex items-center gap-2.5">
+            <span className="avatar" aria-hidden>
+              {initials}
+            </span>
+            <div className="hidden min-w-0 leading-tight sm:block">
+              <p className="truncate text-sm font-semibold text-[var(--bcdc-ink)]">{profile.display_name}</p>
+              <p className="text-xs text-[var(--bcdc-muted)]">{roleLabel}</p>
+            </div>
+            <button type="button" onClick={() => void signOut()} className="icon-button" aria-label="Keluar" title="Keluar">
+              <LogOut className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="page-wrap mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
+      <nav aria-label="Navigasi utama (HP)" className="bottomnav">
+        {navButtons('bottom')}
+      </nav>
+
+      <main className="page-wrap">
         <Suspense fallback={<LoadingState message="Memuat halaman..." />}>
           {tabBar}
           {profile.role !== 'terapis' && (

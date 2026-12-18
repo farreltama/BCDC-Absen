@@ -12,6 +12,7 @@ import { codeLabels, codes, replaceable } from '../utils/calendar';
 import { formatDateId } from '../utils/recap';
 import { useAction } from './Clinic';
 import { ActionForm, useSubmissionId, value } from './Form';
+import { Badge, CodeChip, ServiceTag } from './Ui';
 
 export interface SessionContext {
   clients: Client[];
@@ -42,14 +43,26 @@ export function SessionCard({ session: s, context, showClient }: { session: Ther
   };
 
   return (
-    <article className="clinic-item">
-      <strong>
-        {showClient ? `${context.clients.find((c) => c.id === s.client_id)?.name ?? 'Klien'} · ${formatDateId(s.service_date)} · ` : ''}
-        {service?.code} · {codeLabels[s.attendance_code]}
-      </strong>
+    <article className={`clinic-item${s.overtime_minutes || (s.attendance_code === 'ganti' && !s.replaces_session_id) ? ' flagged' : ''}`}>
+      <div className="card-head">
+        <div>
+          <p className="card-title">
+            {showClient ? context.clients.find((c) => c.id === s.client_id)?.name ?? 'Klien' : codeLabels[s.attendance_code]}
+            <ServiceTag code={service?.code} />
+          </p>
+          <p className="card-meta">
+            {therapist}, {formatDateId(s.service_date)}
+            {showClient ? `, ${codeLabels[s.attendance_code]}` : ''}
+          </p>
+        </div>
+        <div className="card-side">
+          <CodeChip code={s.attendance_code} pending={s.status === 'pending'} />
+          <span>{s.duration_minutes} mnt</span>
+        </div>
+      </div>
       <p>
-        {therapist} · {s.duration_minutes} menit
-        {s.overtime_minutes ? ` · kelebihan ${s.overtime_minutes} menit` : ''} · {s.status === 'verified' ? 'Terverifikasi' : '⧗ Menunggu'}
+        {s.status === 'verified' ? <Badge tone="success">Terverifikasi</Badge> : <Badge tone="warning">Menunggu verifikasi</Badge>}
+        {s.overtime_minutes ? <> Kelebihan {s.overtime_minutes} menit</> : null}
       </p>
       {s.reported_attendance_code && (
         <p>

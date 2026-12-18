@@ -4,6 +4,8 @@ import { Intro, NoRows, useAction, useResource } from '../components/Clinic';
 import { ActionForm, FormModal, rupiah, useSubmissionId, value } from '../components/Form';
 import { Modal } from '../components/Modal';
 import { ScheduleEditor } from '../components/ScheduleEditor';
+import { Badge, QuotaBeads, ServiceTag } from '../components/Ui';
+import { Plus } from 'lucide-react';
 import { packageTotals, registrationFeeFor, validatePaymentSplit } from '../domain';
 import type { Client, ClientPackage, PaymentMethod, Profile, ServiceCatalogItem, TherapistClient } from '../types/domain';
 import { matchesPackageFilter, monthKey, type PackageFilter } from '../utils/calendar';
@@ -11,6 +13,7 @@ import { formatDateId, getTodayIsoDate } from '../utils/recap';
 
 const paymentLabels = { belum_bayar: 'Belum Bayar', cicilan: 'Cicilan', lunas: 'Lunas' };
 const packageLabels = { aktif: 'Aktif', selesai: 'Selesai', dihentikan: 'Dihentikan' };
+const paymentTones = { belum_bayar: 'danger', cicilan: 'warning', lunas: 'success' } as const;
 
 type Dialog =
   | { kind: 'package'; client?: Client }
@@ -54,10 +57,10 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
 
   return (
     <section className="clinic-page">
-      <Intro title="Klien & Paket">
+      <Intro title="Klien & Paket" subtitle="Paket, kuota, tagihan, dan pembayaran per klien.">
         {canEdit && (
-          <button type="button" className="primary mt-3" onClick={() => setDialog({ kind: 'package' })}>
-            Tambah Paket
+          <button type="button" className="primary" onClick={() => setDialog({ kind: 'package' })}>
+            <Plus className="h-4 w-4" aria-hidden /> Tambah Paket
           </button>
         )}
       </Intro>
@@ -80,10 +83,14 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
       {rows.length === 0 && <NoRows />}
       {rows.map(({ client, list }) => (
         <article key={client.id} className="clinic-item">
-          <strong>{client.name}</strong>
-          <p>
-            {client.parent_phone || 'Telepon belum diisi'} · daftar {formatDateId((client.registered_on ?? client.created_at).slice(0, 10))}
-          </p>
+          <div className="card-head">
+            <div>
+              <p className="card-title">{client.name}</p>
+              <p className="card-meta">
+                {client.parent_phone || 'Telepon belum diisi'}, daftar {formatDateId((client.registered_on ?? client.created_at).slice(0, 10))}
+              </p>
+            </div>
+          </div>
           <div className="actions">
             {canEdit && (
               <>
@@ -103,16 +110,36 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
             </button>
           </div>
           {list.map((p) => (
-            <div key={p.id} className="mt-2 border-t border-slate-200 pt-2 text-sm">
-              <p className="font-semibold">
-                {serviceName(p.service_type_id)} · {p.quota} sesi · mulai {p.start_month.slice(0, 7)} · Sisa {p.remaining_quota}/{p.quota}
-              </p>
-              <p>
-                Tagihan {rupiah(p.effective_total)} · Terbayar {rupiah(p.paid_total)} · Sisa tagihan {rupiah(p.remaining_billing)}
-              </p>
-              <p>
-                Pembayaran: <strong>{paymentLabels[p.payment_status]}</strong> · Paket: <strong>{packageLabels[p.status]}</strong>
-              </p>
+            <div key={p.id} className="pkg-row">
+              <div className="card-head">
+                <div>
+                  <p className="card-title">
+                    <ServiceTag code={serviceName(p.service_type_id)} /> {services.find((x) => x.id === p.service_type_id)?.name ?? ''}, {p.quota} sesi
+                  </p>
+                  <p className="card-meta">Mulai {p.start_month.slice(0, 7)}</p>
+                </div>
+                <div className="card-side">
+                  <Badge tone={paymentTones[p.payment_status]}>{paymentLabels[p.payment_status]}</Badge>
+                  <Badge tone={p.status === 'aktif' ? 'brand' : 'neutral'}>Paket {packageLabels[p.status].toLowerCase()}</Badge>
+                </div>
+              </div>
+              <span className="quota">
+                <QuotaBeads quota={p.quota} remaining={p.remaining_quota} /> Sisa {p.remaining_quota}/{p.quota}
+              </span>
+              <div className="money-grid">
+                <div>
+                  <span>Tagihan</span>
+                  <strong>{rupiah(p.effective_total)}</strong>
+                </div>
+                <div>
+                  <span>Terbayar</span>
+                  <strong>{rupiah(p.paid_total)}</strong>
+                </div>
+                <div>
+                  <span>Sisa tagihan</span>
+                  <strong>{rupiah(p.remaining_billing)}</strong>
+                </div>
+              </div>
               {canEdit && (
                 <div className="actions">
                   <button type="button" onClick={() => setDialog({ kind: 'schedule', client, pkg: p })}>

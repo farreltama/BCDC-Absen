@@ -3,6 +3,8 @@ import { dataService } from '../services/dataService';
 import { Intro, NoRows, useAction, useResource } from '../components/Clinic';
 import { FormModal, rupiah, value } from '../components/Form';
 import { Tabs } from '../components/Tabs';
+import { Badge, ServiceTag } from '../components/Ui';
+import { Plus } from 'lucide-react';
 import type { BillingUnit, Profile, ServiceCatalogItem, ServiceCategory, UserRole } from '../types/domain';
 
 const tabs = [
@@ -41,86 +43,154 @@ export function SettingsPage() {
 
   return (
     <section className="clinic-page">
-      <Intro title="Pengaturan" />
+      <Intro title="Pengaturan" subtitle="Layanan, akun, dan aturan klinik." />
       <Tabs label="Bagian Pengaturan" tabs={tabs} active={tab} onChange={setTab} />
       {feedback}
       {message && <p role="alert">{message}</p>}
 
       {tab !== 'klinik' && (
-        <button type="button" className="primary" onClick={() => edit({ kind: tab === 'layanan' ? 'service' : 'profile' })}>
-          Tambah {tab === 'layanan' ? 'layanan' : 'akun'}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="muted text-sm">
+            {tab === 'layanan'
+              ? 'Tarif baru hanya berlaku untuk paket baru. Paket lama memakai tarif saat dibuat.'
+              : tab === 'terapis'
+                ? 'Akun terapis dibuat admin dengan username dan kata sandi.'
+                : 'Akun admin dan finance.'}
+          </p>
+          <button type="button" className="primary" onClick={() => edit({ kind: tab === 'layanan' ? 'service' : 'profile' })}>
+            <Plus className="h-4 w-4" aria-hidden /> Tambah {tab === 'layanan' ? 'layanan' : 'akun'}
+          </button>
+        </div>
       )}
 
-      {tab === 'layanan' &&
-        services.map((s) => (
-          <article key={s.id} className="clinic-item">
-            <strong>
-              {s.code} · {s.name}
-            </strong>
-            <p>
-              {categories[s.category]} · {rupiah(s.rate)} {units[s.billing_unit]}
-              {s.overtime_rate_per_minute ? ` · +${rupiah(s.overtime_rate_per_minute)}/menit, toleransi ${s.tolerance_minutes} menit` : ''}
-              {s.standard_duration_minutes ? ` · standar ${s.standard_duration_minutes} menit` : ''}
-              {s.consumes_quota ? '' : ' · tidak memakai kuota'}
-              {s.is_active ? '' : ' · Nonaktif'}
-            </p>
-            <div className="actions">
-              <button type="button" onClick={() => edit({ kind: 'service', row: s })}>
-                Ubah
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await dataService.updateServiceCatalogItem(s.id, { is_active: !s.is_active });
-                    reload();
-                  })
-                }
-              >
-                {s.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-              </button>
-            </div>
-          </article>
-        ))}
+      {tab === 'layanan' && (
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Layanan</th>
+                <th>Kategori</th>
+                <th className="num">Tarif</th>
+                <th className="num">Tambahan per menit</th>
+                <th className="num">Durasi standar</th>
+                <th>Kuota</th>
+                <th>Status</th>
+                <th>
+                  <span className="sr-only">Aksi</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {services.map((s) => (
+                <tr key={s.id} className={s.is_active ? undefined : 'inactive'}>
+                  <td>
+                    <ServiceTag code={s.code} />
+                  </td>
+                  <td className="strong">{s.name}</td>
+                  <td>{categories[s.category]}</td>
+                  <td className="num">
+                    {rupiah(s.rate)} {units[s.billing_unit]}
+                  </td>
+                  <td className="num">
+                    {s.overtime_rate_per_minute
+                      ? `+${rupiah(s.overtime_rate_per_minute)}/menit, toleransi ${s.tolerance_minutes} menit`
+                      : '–'}
+                  </td>
+                  <td className="num">{s.standard_duration_minutes ? `${s.standard_duration_minutes} menit` : '–'}</td>
+                  <td>{s.consumes_quota ? 'Memakai kuota' : 'Tidak memakai kuota'}</td>
+                  <td>{s.is_active ? <Badge tone="success">Aktif</Badge> : <Badge>Nonaktif</Badge>}</td>
+                  <td>
+                    <div className="row-actions">
+                      <button type="button" onClick={() => edit({ kind: 'service', row: s })}>
+                        Ubah
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            await dataService.updateServiceCatalogItem(s.id, { is_active: !s.is_active });
+                            reload();
+                          })
+                        }
+                      >
+                        {s.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {(tab === 'terapis' || tab === 'akun') && (
         <>
           {people.length === 0 && <NoRows />}
-          {people.map((p) => (
-            <article key={p.id} className="clinic-item">
-              <strong>{p.display_name}</strong>
-              <p>
-                {p.username ?? '-'} · {p.role}
-                {p.job_title ? ` · ${p.job_title}` : ''}
-                {p.discipline ? ` · ${p.discipline}` : ''} · {p.employment_status === 'resign' ? `Resign ${p.resigned_on ?? ''}` : working(p) ? 'Aktif' : 'Nonaktif'}
-              </p>
-              <div className="actions">
-                <button type="button" onClick={() => edit({ kind: 'profile', row: p })}>
-                  Ubah
-                </button>
-                <button type="button" onClick={() => edit({ kind: 'password', row: p })}>
-                  Reset sandi
-                </button>
-                {p.role === 'terapis' && p.employment_status !== 'resign' && (
-                  <button type="button" onClick={() => edit({ kind: 'resign', row: p })}>
-                    Resign
-                  </button>
-                )}
-                <button type="button" onClick={() => edit({ kind: 'active', row: p })}>
-                  {working(p) ? 'Nonaktifkan' : 'Aktifkan'}
-                </button>
-              </div>
-            </article>
-          ))}
+          {people.length > 0 && (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Nama</th>
+                    <th>Username</th>
+                    <th>Peran</th>
+                    <th>Jabatan</th>
+                    <th>Status</th>
+                    <th>
+                      <span className="sr-only">Aksi</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {people.map((p) => (
+                    <tr key={p.id} className={working(p) ? undefined : 'inactive'}>
+                      <td className="strong">{p.display_name}</td>
+                      <td>{p.username ?? '-'}</td>
+                      <td className="capitalize">{p.role}</td>
+                      <td>{[p.job_title, p.discipline].filter(Boolean).join(', ') || '–'}</td>
+                      <td>
+                        {p.employment_status === 'resign' ? (
+                          <Badge tone="danger">Resign {p.resigned_on ?? ''}</Badge>
+                        ) : working(p) ? (
+                          <Badge tone="success">Aktif</Badge>
+                        ) : (
+                          <Badge>Nonaktif</Badge>
+                        )}
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          <button type="button" onClick={() => edit({ kind: 'profile', row: p })}>
+                            Ubah
+                          </button>
+                          <button type="button" onClick={() => edit({ kind: 'password', row: p })}>
+                            Reset sandi
+                          </button>
+                          {p.role === 'terapis' && p.employment_status !== 'resign' && (
+                            <button type="button" onClick={() => edit({ kind: 'resign', row: p })}>
+                              Resign
+                            </button>
+                          )}
+                          <button type="button" onClick={() => edit({ kind: 'active', row: p })}>
+                            {working(p) ? 'Nonaktifkan' : 'Aktifkan'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
 
       {tab === 'klinik' && (
         <form
           key={`${settings.registration_fee}-${settings.evaluation_interval_sessions}`}
-          className="clinic-form"
+          className="clinic-form clinic-panel max-w-xl"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);

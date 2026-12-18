@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 export function Modal({title, children, onClose}: {title: string; children: ReactNode; onClose: () => void}) {
@@ -12,7 +13,7 @@ export function Modal({title, children, onClose}: {title: string; children: Reac
     };
   }, []);
   return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }} className="clinic-dialog">
-    <header><h2>{title}</h2><button type="button" onClick={onClose} aria-label="Tutup dialog">Tutup</button></header>
+    <header><h2>{title}</h2><button type="button" onClick={onClose} aria-label="Tutup dialog" className="icon-button"><X className="h-4 w-4" aria-hidden /></button></header>
     {children}
   </dialog>;
 }

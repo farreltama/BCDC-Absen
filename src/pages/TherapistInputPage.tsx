@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { Intro, useAction, useResource } from '../components/Clinic';
 import { packagesForSession } from '../utils/calendar';
 import { formatDateId, getTodayIsoDate } from '../utils/recap';
+import { Badge, QuotaBeads, ServiceTag, Stepper } from '../components/Ui';
 
 const units = { per_sesi: 'per sesi', per_jam: 'per jam', per_menit: 'per menit' };
 
@@ -68,10 +69,12 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
 
   return (
     <section className="clinic-page">
-      <Intro title="Input Sesi" />
+      <Intro title="Catat sesi" subtitle={formatDateId(getTodayIsoDate())} />
       {saved && (
         <div role="status" className="clinic-item">
-          <p>{saved}</p>
+          <p className="card-title">
+            <Badge tone="success">Terkirim</Badge> {saved}
+          </p>
           <div className="actions">
             <button type="button" onClick={onGoToMySessions}>
               Lihat Sesi Saya
@@ -124,34 +127,52 @@ export function TherapistInputPage({ onGoToMySessions }: { onGoToMySessions: () 
         </label>
         {clientId && options.length === 0 && <p role="alert">Klien ini belum punya paket aktif dengan sisa kuota. Hubungi admin.</p>}
         {pkg && (
-          <p>
-            {service?.name} · standar {pkg.duration_minutes ?? service?.standard_duration_minutes ?? '-'} menit
-          </p>
+          <div className="pkg-card" aria-live="polite">
+            <p className="card-title">
+              <ServiceTag code={service?.code} /> {service?.name}
+            </p>
+            <span className="quota">
+              <QuotaBeads quota={pkg.quota} remaining={pkg.remaining_quota} /> Sisa {pkg.remaining_quota}/{pkg.quota}
+            </span>
+            <p className="card-meta">
+              Durasi standar {pkg.duration_minutes ?? service?.standard_duration_minutes ?? '-'} menit, {service ? units[service.billing_unit] : ''}
+            </p>
+          </div>
         )}
         <label>
           Tanggal
           <input type="date" required value={date} max={getTodayIsoDate()} onChange={(e) => setDate(e.target.value)} />
         </label>
-        <label>
-          Kode
-          <select value={code} onChange={(e) => setCode(e.target.value as 'hadir' | 'ganti')}>
-            <option value="hadir">Hadir</option>
-            <option value="ganti">Ganti</option>
-          </select>
-        </label>
-        <label>
-          Durasi aktual (menit)
-          <input type="number" required min={1} step={1} value={duration} onChange={(e) => setDuration(e.target.value)} />
-        </label>
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend style={{ padding: 0, marginBottom: '.3rem' }}>Jenis sesi</legend>
+          <div className="segmented">
+            {(['hadir', 'ganti'] as const).map((c) => (
+              <label key={c}>
+                <input type="radio" name="code" value={c} checked={code === c} onChange={() => setCode(c)} />
+                <span>{c === 'hadir' ? 'Hadir' : 'Ganti'}</span>
+              </label>
+            ))}
+          </div>
+          <span className="faint">Pilih Ganti jika sesi ini pengganti Izin atau Hutang. Admin yang menautkannya.</span>
+        </fieldset>
+        <div className="field">
+          <label htmlFor="session-duration">Durasi aktual (menit)</label>
+          <Stepper value={duration} onChange={setDuration} min={1} step={5} label="durasi">
+            <input id="session-duration" type="number" required min={1} step={1} value={duration} onChange={(e) => setDuration(e.target.value)} inputMode="numeric" />
+          </Stepper>
+        </div>
         {counselling && (
-          <label>
-            Kelebihan (menit, bila ada)
-            <input type="number" min={0} step={1} value={overtime} onChange={(e) => setOvertime(e.target.value)} />
-          </label>
+          <div className="field">
+            <label htmlFor="session-overtime">Kelebihan (menit, bila ada)</label>
+            <Stepper value={overtime} onChange={setOvertime} min={0} step={5} label="menit kelebihan">
+              <input id="session-overtime" type="number" min={0} step={1} value={overtime} onChange={(e) => setOvertime(e.target.value)} inputMode="numeric" />
+            </Stepper>
+            <span className="faint">Isi hanya jika sesi melewati durasi paket. Admin akan mengonfirmasi.</span>
+          </div>
         )}
         {message && <p role="alert">{message}</p>}
-        <button type="submit" className="primary" disabled={busy || !pkg}>
-          {busy ? 'Mengirim…' : 'Kirim'}
+        <button type="submit" className="primary sticky-submit" disabled={busy || !pkg}>
+          {busy ? 'Mengirim…' : 'Kirim untuk verifikasi'}
         </button>
       </form>
     </section>

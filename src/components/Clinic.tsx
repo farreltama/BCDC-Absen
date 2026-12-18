@@ -8,7 +8,7 @@ export function usePeriod() {
   const [year,setYear] = useState(today.getFullYear());
   const [month,setMonth] = useState(today.getMonth() + 1);
   const billingMonth = year + '-' + String(month).padStart(2,'0');
-  const picker = <div className="clinic-filters"><label>Bulan<select value={month} onChange={e=>setMonth(+e.target.value)}>
+  const picker = <div className="clinic-filters period-picker"><label>Bulan<select value={month} onChange={e=>setMonth(+e.target.value)}>
     {MONTH_NAMES_ID.map((name,i)=><option key={name} value={i+1}>{name}</option>)}</select></label>
     <label>Tahun<select value={year} onChange={e=>setYear(+e.target.value)}>{years().map(y=><option key={y}>{y}</option>)}</select></label></div>;
   return {year,month,billingMonth,picker};
@@ -29,8 +29,9 @@ export function useResource<T>(fetcher: () => Promise<T>) {
   return {data:current?.value, reload, feedback:current?.error ? <ErrorState message={current.error} onRetry={reload}/> : !current ? <LoadingState message="Memuat data…"/> : null};
 }
 
-export function Intro({title,children}: {title:string;children?:ReactNode}) {
-  return <header className="page-intro rounded-2xl p-5 sm:p-7"><h1 className="text-2xl font-bold">{title}</h1>{children}</header>;
+export function Intro({title,subtitle,children}: {title:string;subtitle?:ReactNode;children?:ReactNode}) {
+  return <header className="page-intro"><div className="page-intro-text"><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+    {children && <div className="page-intro-side">{children}</div>}</header>;
 }
 export function NoRows(){ return <EmptyState title="Belum ada data" description="Belum ada catatan untuk pilihan ini."/>; }
 
