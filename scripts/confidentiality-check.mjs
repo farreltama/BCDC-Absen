@@ -1,6 +1,7 @@
 // Uji kerahasiaan Fase 3 (R12): akun terapis tidak boleh melihat nominal rupiah.
-// Read-only: hanya GET ke PostgREST dan permintaan login. RPC tidak dipanggil karena
-// argumennya tidak diketahui dan sebagian bisa mengubah data; RPC dicatat untuk ditinjau manual.
+// Read-only: GET ke PostgREST, permintaan login, dan POST ke RPC report_* saja (fungsi laporan
+// bersifat stable dan hanya untuk admin/finance; harus ditolak untuk terapis dan anon).
+// RPC lain tidak dipanggil karena bisa mengubah data; namanya dicatat untuk ditinjau manual.
 //
 // Variabel lingkungan (jangan ditulis di chat atau dicommit):
 //   QA_SUPABASE_URL, QA_SUPABASE_PUBLISHABLE_KEY
@@ -66,6 +67,49 @@ function listPaths(spec) {
   };
 }
 
+// RPC laporan (report_*) bersifat read-only dan hanya untuk admin/finance. Skrip memanggilnya sebagai
+// terapis, profil nonaktif, dan anon, lalu mengharuskan semuanya ditolak. Fungsi selain report_* tidak
+// pernah dipanggil karena bisa mengubah data. Bila suatu hari ada report_* yang memang boleh dibaca
+// terapis, daftarkan namanya di sini supaya tidak dianggap kebocoran.
+const THERAPIST_ALLOWED_REPORTS = new Set([]);
+// "JWT expired" dan sejenisnya sengaja tidak dihitung sebagai penolakan: itu masalah token, bukan hak akses.
+const DENIED_TEXT = /FORBIDDEN|permission denied|42501|not authorized/i;
+
+/** Mengisi argumen wajib dari skema OpenAPI. Mengembalikan null bila ada argumen wajib yang tak dikenal. */
+function sampleArgs(operation) {
+  const schema = operation?.post?.parameters?.[0]?.schema;
+  const props = schema?.properties ?? {};
+  const required = schema?.required ?? [];
+  const args = {};
+  for (const name of required) {
+    const p = props[name] ?? {};
+    if (p.format === 'date') args[name] = '2026-12-01';
+    else if (p.format === 'uuid') args[name] = '00000000-0000-4000-8000-000000000000';
+    else if (p.type === 'integer') args[name] = 1;
+    else return null;
+  }
+  return args;
+}
+
+async function checkReportRpcs(label, token, spec, expected) {
+  const paths = spec?.paths ?? {};
+  const names = Object.keys(paths).filter((p) => p.startsWith('/rpc/report_')).map((p) => p.slice(5));
+  let tested = 0, denied = 0;
+  for (const name of names) {
+    if (THERAPIST_ALLOWED_REPORTS.has(name)) continue;
+    const args = sampleArgs(paths[`/rpc/${name}`]);
+    if (args === null) { notes.push(`${label}: ${name} dilewati (argumen wajib tidak dikenal)`); continue; }
+    const r = await http(`/rest/v1/rpc/${name}`, { token, method: 'POST', body: args });
+    tested++;
+    if (r.status >= 200 && r.status < 300) findings.push(`${label}: RPC ${name} dijawab HTTP ${r.status} (seharusnya ditolak)`);
+    else if ([401, 403].includes(r.status) || DENIED_TEXT.test(r.text)) denied++;
+    else findings.push(`${label}: RPC ${name} -> HTTP ${r.status} tanpa penolakan yang jelas. TIDAK MEYAKINKAN`);
+  }
+  notes.push(`${label}: ${tested} RPC laporan dipanggil, ${denied} ditolak.`);
+  if (expected && tested === 0) findings.push(`${label}: tidak ada RPC laporan yang bisa diuji. TIDAK MEYAKINKAN`);
+  return names;
+}
+
 // 1. Anon: tanpa login, tidak boleh ada baris data yang terbaca.
 const anonSpec = await http('/rest/v1/', { token: null });
 // Tanpa daftar path yang sah, "0 tabel" bisa berarti permintaan gagal. Itu bukan bukti aman.
@@ -82,6 +126,7 @@ for (const t of anon.tables) {
 notes.push(`anon: ${anon.tables.length} tabel/view diperiksa.`);
 
 // 2. Terapis: telusuri semua tabel/view yang terlihat dan cari nominal.
+let therapistSpec = null;
 const therapistToken = await signIn(env.QA_THERAPIST_EMAIL, env.QA_THERAPIST_PASSWORD);
 if (!therapistToken) {
   findings.push('terapis: login gagal, pemeriksaan terapis tidak bisa dilakukan');
@@ -101,7 +146,23 @@ if (!therapistToken) {
   if (tables.length === 0 || rowsSeen === 0) {
     findings.push('terapis: tidak ada data yang terbaca. Uji TIDAK MEYAKINKAN; periksa profil, penugasan, dan seed');
   }
-  if (rpcs.length) notes.push(`RPC yang perlu ditinjau manual (tidak dipanggil): ${rpcs.join(', ')}`);
+  const others = rpcs.filter((n) => !n.startsWith('report_'));
+  if (others.length) notes.push(`RPC non-laporan (tidak dipanggil, tinjau manual): ${others.join(', ')}`);
+  const reportNames = await checkReportRpcs('terapis', therapistToken, spec.json, true);
+  // Anon memanggil nama yang sama. Spesifikasi anon tidak memuatnya, jadi argumen diambil dari spesifikasi terapis.
+  let anonDenied = 0, anonTested = 0;
+  for (const name of reportNames) {
+    if (THERAPIST_ALLOWED_REPORTS.has(name)) continue;
+    const args = sampleArgs(spec.json?.paths?.[`/rpc/${name}`]);
+    if (args === null) continue;
+    anonTested++;
+    const r = await http(`/rest/v1/rpc/${name}`, { token: null, method: 'POST', body: args });
+    if (r.status >= 200 && r.status < 300) findings.push(`anon: RPC ${name} dijawab HTTP ${r.status} (seharusnya ditolak)`);
+    else if ([401, 403, 404].includes(r.status) || DENIED_TEXT.test(r.text)) anonDenied++;
+    else findings.push(`anon: RPC ${name} -> HTTP ${r.status} tanpa penolakan yang jelas. TIDAK MEYAKINKAN`);
+  }
+  notes.push(`anon: ${anonTested} RPC laporan dipanggil, ${anonDenied} ditolak.`);
+  therapistSpec = spec.json;
 }
 
 // 3. Profil nonaktif: login ditolak atau tidak memberi data.
@@ -112,6 +173,7 @@ if (env.QA_INACTIVE_EMAIL && env.QA_INACTIVE_PASSWORD) {
     if (r.status === 200 && Array.isArray(r.json) && r.json.length > 0) {
       findings.push('profil nonaktif: masih bisa membaca data');
     }
+    if (therapistSpec) await checkReportRpcs('profil nonaktif', token, therapistSpec, false);
   }
   notes.push('profil nonaktif: diperiksa.');
 } else {
