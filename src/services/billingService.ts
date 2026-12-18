@@ -287,6 +287,8 @@ export interface BillingService {
 
   // Therapist notifications (money-free)
   listTherapistNotifications(): Promise<TherapistNotification[]>;
+  /** Admin only (0011): read-only portal simulation of one therapist's notifications. */
+  listNotificationsOfTherapist(therapistId: string): Promise<TherapistNotification[]>;
 }
 
 export const BILLING_METHOD_NAMES = [
@@ -332,6 +334,7 @@ export const BILLING_METHOD_NAMES = [
   "getAttendanceTrend",
   "getClientLedger",
   "listTherapistNotifications",
+  "listNotificationsOfTherapist",
 ] as const satisfies readonly (keyof BillingService)[];
 
 /** Demo mode is frozen for phase 3 (A1): every phase 3 method fails with a clear message. */
@@ -848,6 +851,24 @@ export function createSupabaseBillingService(
         p_client_id: clientId,
         p_month: year && month ? monthStart(year, month) : null,
       });
+    },
+
+    async listNotificationsOfTherapist(therapistId) {
+      const rows = await readAllRows<TherapistNotification>((from, to) =>
+        client
+          .from(t.notifications)
+          .select(THERAPIST_NOTIFICATION_COLUMNS.join(","))
+          .eq("recipient_id", therapistId)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      );
+      return rows.map(
+        (row) =>
+          stripMoney(
+            pick(row, THERAPIST_NOTIFICATION_COLUMNS),
+          ) as unknown as TherapistNotification,
+      );
     },
 
     async listTherapistNotifications() {

@@ -109,3 +109,23 @@ it('exposes no money field in the new reports', async () => {
   const text = JSON.stringify([await json('report_service_hours', '2026-12-01'), await json('report_attendance_trend', '2026-12-01', 3)]);
   expect(text).not.toMatch(/price|rate"|value|amount|fee|rupiah/i);
 });
+
+it('lets admin read therapist notifications for the portal simulation, and nobody else (0011)', async () => {
+  await db.exec('reset role');
+  await db.query(`insert into public.notifications(recipient_id,session_id,kind,payload) values
+    ($1,$3,'session_corrected','{"before":{"duration_minutes":60},"after":{"duration_minutes":90}}'),
+    ($2,$3,'session_verified','{}')`, [ta, tb, sid(3)]);
+  const visible = async (uid: string) => {
+    await as(uid);
+    return (await db.query<{ recipient_id: string }>('select distinct recipient_id from public.notifications order by recipient_id')).rows.map(r => r.recipient_id);
+  };
+  expect(await visible(admin)).toEqual([ta, tb].sort());
+  expect(await visible(ta)).toEqual([ta]);
+  expect(await visible(tb)).toEqual([tb]);
+  expect(await visible(fin)).toEqual([]);
+  // Admin cannot mark a therapist's notification as read on their behalf.
+  await as(admin);
+  await fails(db.query("select * from public.mark_notifications_read('{}'::uuid[])"), 'FORBIDDEN');
+  await db.exec('reset role');
+  expect((await db.query<{ n: number }>('select count(*)::int n from public.notifications where read_at is not null')).rows[0].n).toBe(0);
+});

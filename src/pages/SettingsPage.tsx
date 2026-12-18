@@ -3,6 +3,7 @@ import { dataService } from '../services/dataService';
 import { Intro, NoRows, useAction, useResource } from '../components/Clinic';
 import { FormModal, rupiah, value } from '../components/Form';
 import { Tabs } from '../components/Tabs';
+import { PortalSimulation } from '../components/PortalSimulation';
 import { Badge, ServiceTag } from '../components/Ui';
 import { Plus } from 'lucide-react';
 import type { BillingUnit, Profile, ServiceCatalogItem, ServiceCategory, UserRole } from '../types/domain';
@@ -12,6 +13,7 @@ const tabs = [
   { id: 'terapis', label: 'Terapis & Akun' },
   { id: 'akun', label: 'Akun Admin/Finance' },
   { id: 'klinik', label: 'Pengaturan Klinik' },
+  { id: 'simulasi', label: 'Simulasi Portal Terapis' },
 ] as const;
 const units: Record<BillingUnit, string> = { per_sesi: 'per sesi', per_jam: 'per jam', per_menit: 'per menit' };
 const categories: Record<ServiceCategory, string> = { terapi: 'Terapi', konseling: 'Konseling', evaluasi: 'Evaluasi' };
@@ -48,7 +50,9 @@ export function SettingsPage() {
       {feedback}
       {message && <p role="alert">{message}</p>}
 
-      {tab !== 'klinik' && (
+      {tab === 'simulasi' && <PortalSimulation />}
+
+      {tab !== 'klinik' && tab !== 'simulasi' && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="muted text-sm">
             {tab === 'layanan'
