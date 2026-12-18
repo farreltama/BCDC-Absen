@@ -8,7 +8,10 @@ const codes = ['hadir', 'izin', 'ganti', 'hutang', 'hangus'] as const;
 
 type FinanceRow = {
   cash_in: number; recognized: number; receivable: number; deferred: number; package_id: string;
+  receivable_open: number; deferred_open: number; remaining_billing: number;
 };
+type Recon = { opening_net: number; recognized: number; cash_in: number; closing_net: number;
+  unlinked_recognized: number; unlinked_cash_in: number; difference: number };
 type Attendance = Record<typeof codes[number], number> & { quota: number; remaining: number; forfeited: number };
 const kpis = ({ cash_in, recognized, receivable, deferred }: FinanceRow) => [cash_in, recognized, receivable, deferred];
 const counts = (row: Attendance) => codes.map(code => row[code]);
@@ -44,7 +47,7 @@ it('loads the Product fixture twice and matches monthly KPIs, attendance and wor
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [fixtureId(2)]);
     await db.exec('set role authenticated');
     const finance = async (month: string) => (await db.query<{
-      report: { closed: boolean; summary: FinanceRow; packages: FinanceRow[] };
+      report: { closed: boolean; summary: FinanceRow; packages: FinanceRow[]; reconciliation: Recon };
     }>('select report_finance_month($1) report', [month])).rows[0].report;
     const attendance = async (month: string) => (await db.query<{
       report: { totals: Attendance; rows: (Attendance & { package_id: string; therapist_id: string })[] };
@@ -60,6 +63,21 @@ it('loads the Product fixture twice and matches monthly KPIs, attendance and wor
     expect([dec.closed, jan.closed]).toEqual([true, false]);
     expect(kpis(dec.summary)).toEqual([4900000, 1275000, 0, 3625000]);
     expect(kpis(jan.summary)).toEqual([1200000, 4750000, 1375000, 1450000]);
+    // 0007: opening balance = closing balance of the previous month; reconciliation balances.
+    const nov = await finance('2026-11-01');
+    for (const [prev, cur] of [[nov, dec], [dec, jan]]) {
+      expect([cur.summary.receivable_open, cur.summary.deferred_open]).toEqual([prev.summary.receivable, prev.summary.deferred]);
+      for (const row of cur.packages) {
+        const before = prev.packages.find(x => x.package_id === row.package_id);
+        expect([row.receivable_open, row.deferred_open]).toEqual([before?.receivable ?? 0, before?.deferred ?? 0]);
+        expect(row.receivable_open - row.deferred_open + row.recognized - row.cash_in).toBe(row.receivable - row.deferred);
+      }
+      expect(cur.reconciliation.difference).toBe(0);
+      expect(cur.reconciliation.opening_net + cur.reconciliation.recognized - cur.reconciliation.cash_in)
+        .toBe(cur.summary.receivable - cur.summary.deferred);
+    }
+    expect([dec.summary.receivable_open, dec.summary.deferred_open, dec.summary.remaining_billing]).toEqual([0, 0, 1100000]);
+    expect([jan.summary.receivable_open, jan.summary.deferred_open]).toEqual([0, 3625000]);
     expect(dec.packages.map(row => [row.package_id, ...kpis(row)]).sort()).toEqual([
       [fixtureId(301), 2000000, 875000, 0, 1125000],
       [fixtureId(302), 1100000, 200000, 0, 900000],

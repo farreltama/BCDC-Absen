@@ -5,16 +5,65 @@ import { FormModal, rupiah, useSubmissionId, value } from '../components/Form';
 import { Modal } from '../components/Modal';
 import { Badge } from '../components/Ui';
 import { Lock } from 'lucide-react';
-import type { AccrualSummary, MonthClosing, PackageLedgerRow } from '../types/domain';
+import type { AccrualSummary, FinanceReconciliation, MonthClosing, PackageLedgerRow } from '../types/domain';
 import { monthKey } from '../utils/calendar';
 import { MONTH_NAMES_ID, formatDateId } from '../utils/recap';
 
+/** Mutasi = gerakan bulan terpilih. Saldo = posisi per akhir bulan terpilih. */
 const kpis = [
+  { key: 'cash_in', label: 'Kas Masuk', kind: 'mutasi' },
+  { key: 'recognized', label: 'Pendapatan Diakui', kind: 'mutasi' },
+  { key: 'receivable', label: 'Piutang', kind: 'saldo', open: 'receivable_open' },
+  { key: 'deferred', label: 'Diterima di Muka', kind: 'saldo', open: 'deferred_open' },
+  { key: 'remaining_billing', label: 'Sisa Tagihan Paket', kind: 'saldo', note: 'Info penagihan, bukan piutang akuntansi' },
+] as const satisfies readonly {
+  key: keyof AccrualSummary;
+  label: string;
+  kind: 'mutasi' | 'saldo';
+  open?: keyof AccrualSummary;
+  note?: string;
+}[];
+
+/** Kolom tabel per paket: saldo awal, mutasi, saldo akhir. */
+const packageColumns = [
+  { key: 'receivable_open', label: 'Piutang awal' },
+  { key: 'deferred_open', label: 'DdM awal' },
   { key: 'cash_in', label: 'Kas Masuk' },
   { key: 'recognized', label: 'Pendapatan Diakui' },
-  { key: 'receivable', label: 'Piutang' },
-  { key: 'deferred', label: 'Diterima di Muka' },
+  { key: 'receivable', label: 'Piutang akhir' },
+  { key: 'deferred', label: 'DdM akhir' },
+  { key: 'remaining_billing', label: 'Sisa tagihan' },
 ] as const satisfies readonly { key: keyof AccrualSummary; label: string }[];
+
+function Reconciliation({ r, openLabel, closeLabel }: { r: FinanceReconciliation; openLabel: string; closeLabel: string }) {
+  const unlinked = r.unlinked_recognized !== 0 || r.unlinked_cash_in !== 0;
+  return (
+    <div className="recon" aria-label="Rekonsiliasi saldo">
+      <p className="recon-title">Rekonsiliasi</p>
+      <p className="recon-formula num">
+        <span>
+          Piutang − DdM {openLabel} <strong>{rupiah(r.opening_net)}</strong>
+        </span>
+        <span>+ Diakui <strong>{rupiah(r.recognized)}</strong></span>
+        <span>− Kas <strong>{rupiah(r.cash_in)}</strong></span>
+        <span>
+          = Piutang − DdM {closeLabel} <strong>{rupiah(r.closing_net)}</strong>
+        </span>
+      </p>
+      {r.difference !== 0 && (
+        <p role="alert" className="recon-warn">
+          Tidak seimbang: selisih {rupiah(r.difference)}. Laporkan ke admin sebelum closing.
+        </p>
+      )}
+      {unlinked && (
+        <p className="recon-note">
+          Adjustment tanpa paket (Diakui {rupiah(r.unlinked_recognized)}, Kas {rupiah(r.unlinked_cash_in)}) ikut di kartu Mutasi,
+          tetapi tidak masuk saldo paket, jadi tidak dihitung di rekonsiliasi.
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** Empat KPI, buku besar per klien, closing, dan adjustment. Semua angka dari laporan server. */
 export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { title?: string; canClose?: boolean }) {
@@ -32,6 +81,11 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
   const closing = data?.[1].find((c) => c.month.startsWith(monthKey(year, month)));
   const clientIds = [...new Set(report?.packages.map((p) => p.client_id))];
   const period = `${MONTH_NAMES_ID[month - 1]} ${year}`;
+  const monthEnd = formatDateId(`${monthKey(year, month)}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`);
+  const prev = new Date(year, month - 1, 0);
+  const prevEnd = formatDateId(
+    `${monthKey(prev.getFullYear(), prev.getMonth() + 1)}-${String(prev.getDate()).padStart(2, '0')}`,
+  );
   const done = () => {
     setDialog(null);
     reload();
@@ -50,15 +104,23 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
       {feedback}
       {report && (
         <>
-          <div className="kpi-strip">
+          <div className="kpi-strip kpi-strip-5">
             {kpis.map((k) => (
               <button key={k.key} type="button" className="kpi" onClick={() => setKpi(k)}>
                 <span className="kpi-label">{k.label}</span>
+                <span className="kpi-sub">{k.kind === 'mutasi' ? `Mutasi ${period}` : `Saldo per ${monthEnd}`}</span>
                 <strong className="kpi-value">{rupiah(report.summary[k.key])}</strong>
+                {'open' in k && (
+                  <span className="kpi-sub num">
+                    Saldo awal {rupiah(report.summary[k.open])}
+                  </span>
+                )}
+                {'note' in k && <span className="kpi-sub">{k.note}</span>}
                 <span className="kpi-link">Rincian</span>
               </button>
             ))}
           </div>
+          <Reconciliation r={report.reconciliation} openLabel={`per ${prevEnd}`} closeLabel={`per ${monthEnd}`} />
           {canClose && (
             <div className="flex flex-wrap gap-2">
               {!closing && (
@@ -88,12 +150,11 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
                     <thead>
                       <tr>
                         <th>Paket</th>
-                        {kpis.map((k) => (
+                        {packageColumns.map((k) => (
                           <th key={k.key} className="num">
                             {k.label}
                           </th>
                         ))}
-                        <th className="num">Sisa tagihan</th>
                         <th className="num">Sisa kuota</th>
                       </tr>
                     </thead>
@@ -101,12 +162,11 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
                       {rows.map((p, i) => (
                         <tr key={p.package_id}>
                           <td className="strong">Paket {i + 1}</td>
-                          {kpis.map((k) => (
+                          {packageColumns.map((k) => (
                             <td key={k.key} className="num">
                               {rupiah(p[k.key])}
                             </td>
                           ))}
-                          <td className="num">{rupiah(p.remaining_billing)}</td>
                           <td className="num">{p.remaining_quota}</td>
                         </tr>
                       ))}
@@ -124,7 +184,10 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
         </>
       )}
       {kpi && report && (
-        <Modal title={`${kpi.label} · ${period}`} onClose={() => setKpi(null)}>
+        <Modal
+          title={`${kpi.label} · ${kpi.kind === 'mutasi' ? `Mutasi ${period}` : `Saldo per ${monthEnd}`}`}
+          onClose={() => setKpi(null)}
+        >
           {report.packages
             .filter((p) => p[kpi.key] !== 0)
             .map((p) => (

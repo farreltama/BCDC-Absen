@@ -346,6 +346,15 @@ button.text-action:hover { text-decoration: underline; }
 .kpi-label { font-size: .8125rem; color: var(--bcdc-muted); }
 .kpi-value { font-size: 1.625rem; font-weight: 700; color: var(--bcdc-ink); letter-spacing: -.01em; line-height: 1.15; overflow-wrap: anywhere; }
 .kpi-link { font-size: .8125rem; font-weight: 600; color: var(--bcdc-blue); }
+.kpi-sub { font-size: .75rem; color: var(--bcdc-faint); }
+.kpi-strip-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* ---------- Rekonsiliasi saldo ---------- */
+.recon { display: grid; gap: .35rem; padding: .85rem 1.1rem; background: var(--bcdc-surface); border: 1px solid var(--bcdc-line); border-radius: var(--radius-card); }
+.recon-title { font-size: .8125rem; font-weight: 600; color: var(--bcdc-muted); }
+.recon-formula { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-size: .875rem; color: var(--bcdc-ink); }
+.recon-warn { font-size: .8125rem; font-weight: 600; color: #9f1239; }
+.recon-note { font-size: .75rem; color: var(--bcdc-muted); }
 
 /* ---------- Tables ---------- */
 .sheet-scroll, .table-scroll {
@@ -435,6 +444,7 @@ button.text-action:hover { text-decoration: underline; }
   .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpi:nth-child(3) { border-left: 0; }
   .kpi:nth-child(n + 3) { border-top: 1px solid var(--bcdc-line); }
+  .kpi-strip-5 .kpi:nth-child(5) { grid-column: 1 / -1; border-left: 0; }
 }
 
 @media (max-width: 768px) {

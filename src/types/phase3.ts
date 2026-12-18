@@ -27,6 +27,12 @@ export const MONEY_FIELD_NAMES = [
   "recognized",
   "receivable",
   "deferred",
+  "receivable_open",
+  "deferred_open",
+  "opening_net",
+  "closing_net",
+  "unlinked_recognized",
+  "unlinked_cash_in",
   "debit",
   "credit",
   "balance",
@@ -355,12 +361,30 @@ export interface Adjustment extends CreateAdjustmentInput {
 /** Four finance KPIs of R10, summed per package. */
 export interface AccrualSummary {
   month: string;
+  /** Mutations of the month (summary includes adjustments without a package). */
   cash_in: number;
   recognized: number;
+  /** Balances at the end of the previous month (0007). */
+  receivable_open: number;
+  deferred_open: number;
+  /** Balances at the end of the month. */
   receivable: number;
   deferred: number;
+  /** Billing info (contract - cash), not an accounting receivable. */
   remaining_billing: number;
   remaining_quota: number;
+}
+
+/** opening_net + recognized - cash_in = closing_net (package mutations only, 0007). */
+export interface FinanceReconciliation {
+  opening_net: number;
+  recognized: number;
+  cash_in: number;
+  closing_net: number;
+  /** Adjustments without a package: in the summary KPIs, never in a package balance. */
+  unlinked_recognized: number;
+  unlinked_cash_in: number;
+  difference: number;
 }
 
 export interface PackageLedgerRow extends AccrualSummary {
@@ -374,6 +398,7 @@ export interface MonthlyFinanceReport {
   month: string;
   closed: boolean;
   summary: AccrualSummary;
+  reconciliation: FinanceReconciliation;
   packages: PackageLedgerRow[];
 }
 

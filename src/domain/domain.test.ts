@@ -3,6 +3,7 @@ import golden from "../../tests/fixtures/billing-golden.json";
 import type { AttendanceCode } from "../types/domain";
 import {
   accrueMonths,
+  reconcile,
   billedDuration,
   biayaPerJam,
   containsMoney,
@@ -189,6 +190,12 @@ describe("accrual", () => {
       expect(row.remainingQuota).toBe(expected.remaining_quota);
       if ("remaining_billing" in expected)
         expect(row.remainingBilling).toBe(expected.remaining_billing);
+      expect(reconcile(row).difference).toBe(0);
+    }
+    const months = Object.keys(result).sort();
+    for (let i = 1; i < months.length; i++) {
+      const [prev, cur] = [result[months[i - 1]], result[months[i]]];
+      expect([cur.receivableOpen, cur.deferredOpen]).toEqual([prev.receivable, prev.deferred]);
     }
   });
 });
