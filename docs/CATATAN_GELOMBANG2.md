@@ -16,6 +16,9 @@ Branch `fase3/gelombang2`, dibuat dari `fase3/finance-rekonsiliasi` (81adf79). R
 | 8 | Grafik Dashboard: sumber data | Migrasi baru `0010_dashboard_reports.sql`: `report_service_hours(p_month)` dan `report_attendance_trend(p_month, p_months default 6)`. Hanya jumlah dan menit, tanpa nominal, hanya admin/finance. | Jam kerja memakai fungsi `phase3_work_minutes` yang sama dengan laporan terapis, jadi aturan Hangus/Izin tidak digandakan di klien. Total menit per layanan = total menit per terapis (diuji). | Menghitung jam di klien dari daftar sesi. |
 | 9 | Tingkat kehadiran | Rumus A10 di `src/utils/charts.ts`: (Hadir+Ganti) ÷ (Hadir+Ganti+Izin+Hutang+Hangus). Bulan tanpa sesi = kosong (garis putus), bukan 0%. | A10 dan jujur terhadap data kosong. | Menampilkan 0%. |
 | 10 | Jangka tren | 6 bulan berakhir di bulan terpilih. | Cukup untuk melihat arah tanpa memadatkan grafik di HP. | 12 bulan. |
+| 11 | Jam kerja dan Selisih Terapis: tempat | Dua bagian di Dashboard (`TherapistReports`), di bawah grafik. Admin dan finance (finance hanya membaca, matriks §10). | Sesuai tab "Ringkasan & Tren" dan "Terapis & Selisih" di website lama. | Halaman terpisah di Pengaturan. |
+| 12 | Jam kerja dan Selisih Terapis: data | Memakai `report_therapist_hours` dan `report_therapist_discrepancy` apa adanya (0004), tanpa migrasi. Kolom Minggu hanya tampil bila ada menit, supaya sesi hari Minggu tidak hilang. | RPC sudah cocok dan sudah diuji. | RPC baru. |
+| 13 | Selisih Terapis: tanda | Selisih = catatan admin − laporan terapis (A11), ditampilkan dengan tanda +/−. Rumus tertulis di layar. Hangus dari admin berlabel "Tanpa laporan terapis" dan ikut dibandingkan (Q7 belum dijawab: asumsi ikut). | A11, R11. | Mengecualikan Hangus admin sampai Q7 dijawab. |
 
 ## Asumsi
 

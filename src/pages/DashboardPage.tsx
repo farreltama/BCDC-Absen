@@ -1,4 +1,5 @@
 import { DashboardCharts } from '../components/DashboardCharts';
+import { TherapistReports } from '../components/TherapistReports';
 import { FinanceReportPage } from './FinancePages';
 
 /** Dashboard for admin and finance: the finance report plus the Gelombang 2 sections. */
@@ -9,6 +10,7 @@ export function DashboardPage() {
       renderExtra={(period) => (
         <>
           <DashboardCharts {...period} />
+          <TherapistReports {...period} />
         </>
       )}
     />

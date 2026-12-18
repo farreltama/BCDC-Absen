@@ -510,3 +510,6 @@ button.text-action:hover { text-decoration: underline; }
 .export-box { display: grid; gap: .5rem; justify-items: start; }
 @media (max-width: 900px) { .dash-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .donut { grid-template-columns: minmax(0, 1fr); } .donut svg { max-width: 180px; margin: 0 auto; } }
+
+.therapist-reports { display: grid; gap: 1rem; }
+.therapist-reports > [role='alert'], .therapist-reports > [role='status'] { grid-column: 1 / -1; }
