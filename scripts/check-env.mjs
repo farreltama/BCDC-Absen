@@ -1,4 +1,4 @@
-// Vercel calls this before building. Local builds and CI can run without a hosted project.
+// Dipanggil sebelum build di platform hosting (Cloudflare Pages atau Vercel). Build lokal dan CI bisa berjalan tanpa proyek hosted.
 const url = process.env.VITE_SUPABASE_URL?.trim() ?? '';
 const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
 
@@ -33,6 +33,6 @@ if (!isPublicKey(key)) errors.push('VITE_SUPABASE_PUBLISHABLE_KEY harus berisi p
 
 if (errors.length) {
   console.error(errors.join('\n'));
-  console.error('Periksa Environment Variables untuk target deployment ini di Vercel, lalu build ulang.');
+  console.error('Periksa environment variables untuk target deployment ini di platform hosting (Cloudflare Pages atau Vercel), lalu build ulang.');
   process.exitCode = 1;
 }
