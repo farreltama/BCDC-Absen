@@ -18,8 +18,9 @@ Jalankan file migrasi secara berurutan pada SQL Editor Supabase atau melalui Sup
 
 4. `supabase/migrations/0004_phase3_packages.sql` — Skema Fase 3 (paket, tagihan, pembayaran terbagi, closing, laporan SQL). Rinciannya ada di bagian **Fase 3** di bawah.
 5. `supabase/migrations/0005_evaluation_purchases.sql` — Pembelian Evaluasi tersendiri dan saldo kuota pada ringkasan absensi. Evaluasi **hanya** boleh dicatat pada paket Evaluasi. Sesi Evaluasi pada paket terapi ditolak dengan `EVALUATION_PACKAGE_REQUIRED` (submit, record, correct, link) agar tidak ada tagihan ganda. Role `anon` dicabut dari semua tabel, view, sequence, dan fungsi di `public`, termasuk default privileges. Fungsi baru tidak lagi executable oleh PUBLIC, jadi migrasi berikutnya wajib `grant execute ... to authenticated` secara eksplisit.
+6. `supabase/migrations/0006_service_role_profiles.sql` — Memberi `service_role` hanya `SELECT, INSERT` pada `public.profiles`. Hak ini dibutuhkan Edge Function `admin-users` saat `create_account` menyisipkan profil lalu membacanya kembali (`insert().select("*")`). Tanpa hak ini, proyek Supabase baru menolak dengan `42501 permission denied for table profiles`. `reset_password` dan `set_active` memakai JWT pemanggil (`authenticated`), sedangkan akun Auth dikelola lewat Auth Admin API, jadi keduanya tidak butuh hak tabel tambahan. GRANT bersifat idempoten (aman bila grant manual sudah dijalankan) dan dilewati bila role `service_role` tidak ada (PGlite/Postgres biasa). Tidak ada hak baru untuk `anon` atau `authenticated`.
 
-> **Catatan:** Perubahan skema berikutnya menggunakan migrasi baru mulai `0006_...sql`.
+> **Catatan:** Perubahan skema berikutnya menggunakan migrasi baru mulai `0007_...sql`.
 >
 > **Peringatan demo Desember (A1):** build Fase 2 yang dibekukan hanya berjalan di database **0001–0003**. Jangan terapkan 0004 ke proyek Supabase yang dipakai demo Fase 2. 0004 memindahkan kolom uang keluar dari `sessions` dan `service_types`, serta menutup INSERT langsung ke `sessions`.
 
