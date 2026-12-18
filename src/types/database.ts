@@ -812,7 +812,7 @@ isOneToOne: false
                   ]
                 },"client_packages": {
                   Row: {
-                    "base_total": number,"billing_unit": string,"client_id": string,"created_at": string,"created_by": string,"duration_minutes": number | null,"effective_total": number | null,"evaluation_total": number | null,"forfeited_sessions": number,"id": string,"overtime_rate_per_minute": number | null,"overtime_total": number | null,"paid_total": number | null,"payment_status": string | null,"quota": number,"registration_fee": number,"remaining_billing": number | null,"remaining_quota": number | null,"service_type_id": string,"start_month": string,"status": string,"stopped_on": string | null,"tolerance_minutes": number,"unit_rate": number,"updated_at": string,"updated_by": string
+                    "base_total": number,"billing_unit": string,"client_id": string,"created_at": string,"created_by": string,"duration_minutes": number | null,"effective_total": number | null,"evaluation_total": number,"forfeited_sessions": number,"id": string,"overtime_rate_per_minute": number | null,"overtime_total": number,"paid_total": number,"payment_status": string | null,"quota": number,"registration_fee": number,"remaining_billing": number | null,"remaining_quota": number | null,"service_type_id": string,"start_month": string,"status": string,"stopped_on": string | null,"tolerance_minutes": number,"unit_rate": number,"updated_at": string,"updated_by": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1142,12 +1142,12 @@ isOneToOne: false
 "created_by": string,
 "duration_minutes": number | null,
 "effective_total": number | null,
-"evaluation_total": number | null,
+"evaluation_total": number,
 "forfeited_sessions": number,
 "id": string,
 "overtime_rate_per_minute": number | null,
-"overtime_total": number | null,
-"paid_total": number | null,
+"overtime_total": number,
+"paid_total": number,
 "payment_status": string | null,
 "quota": number,
 "registration_fee": number,
@@ -1303,12 +1303,12 @@ isOneToOne: false
 "created_by": string,
 "duration_minutes": number | null,
 "effective_total": number | null,
-"evaluation_total": number | null,
+"evaluation_total": number,
 "forfeited_sessions": number,
 "id": string,
 "overtime_rate_per_minute": number | null,
-"overtime_total": number | null,
-"paid_total": number | null,
+"overtime_total": number,
+"paid_total": number,
 "payment_status": string | null,
 "quota": number,
 "registration_fee": number,
