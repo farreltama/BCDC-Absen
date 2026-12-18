@@ -3,6 +3,8 @@ import { dataService } from '../services/dataService';
 import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
 import { FormModal, rupiah, useSubmissionId, value } from '../components/Form';
 import { Modal } from '../components/Modal';
+import { Badge } from '../components/Ui';
+import { Lock } from 'lucide-react';
 import type { AccrualSummary, MonthClosing, PackageLedgerRow } from '../types/domain';
 import { monthKey } from '../utils/calendar';
 import { MONTH_NAMES_ID, formatDateId } from '../utils/recap';
@@ -37,18 +39,23 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
 
   return (
     <section className="clinic-page">
-      <Intro title={title}>
-        {closing && <p role="status">Ditutup {formatDateId(closing.closed_at.slice(0, 10))}</p>}
+      <Intro title={title} subtitle={`${period}. Angka keuangan memakai metode akrual, dihitung per paket.`}>
+        {closing ? (
+          <p role="status">
+            <Lock className="h-3.5 w-3.5" aria-hidden /> Ditutup {formatDateId(closing.closed_at.slice(0, 10))}
+          </p>
+        ) : null}
       </Intro>
       {picker}
       {feedback}
       {report && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="kpi-strip">
             {kpis.map((k) => (
-              <button key={k.key} type="button" className="clinic-item text-left" onClick={() => setKpi(k)}>
-                <span>{k.label}</span>
-                <strong className="text-lg">{rupiah(report.summary[k.key])}</strong>
+              <button key={k.key} type="button" className="kpi" onClick={() => setKpi(k)}>
+                <span className="kpi-label">{k.label}</span>
+                <strong className="kpi-value">{rupiah(report.summary[k.key])}</strong>
+                <span className="kpi-link">Rincian</span>
               </button>
             ))}
           </div>
@@ -56,7 +63,7 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
             <div className="flex flex-wrap gap-2">
               {!closing && (
                 <button type="button" className="primary" onClick={() => setDialog('close')}>
-                  Closing {period}
+                  <Lock className="h-4 w-4" aria-hidden /> Closing {period}
                 </button>
               )}
               {data[1].length > 0 && (
@@ -66,21 +73,46 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
               )}
             </div>
           )}
-          <h2 className="font-semibold">Buku besar per klien</h2>
+          <h2 className="section-title">Buku besar per klien</h2>
           {clientIds.length === 0 && <NoRows />}
           {clientIds.map((id) => {
             const rows = report.packages.filter((p) => p.client_id === id);
             return (
               <details key={id} className="clinic-item">
                 <summary>
-                  <strong>{rows[0].client_name}</strong> · {rows.length} paket
+                  <strong>{rows[0].client_name}</strong>
+                  <span className="muted">{rows.length} paket</span>
                 </summary>
-                {rows.map((p, i) => (
-                  <p key={p.package_id}>
-                    Paket {i + 1}: {kpis.map((k) => `${k.label} ${rupiah(p[k.key])}`).join(' · ')} · Sisa tagihan{' '}
-                    {rupiah(p.remaining_billing)} · Sisa kuota {p.remaining_quota}
-                  </p>
-                ))}
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Paket</th>
+                        {kpis.map((k) => (
+                          <th key={k.key} className="num">
+                            {k.label}
+                          </th>
+                        ))}
+                        <th className="num">Sisa tagihan</th>
+                        <th className="num">Sisa kuota</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((p, i) => (
+                        <tr key={p.package_id}>
+                          <td className="strong">Paket {i + 1}</td>
+                          {kpis.map((k) => (
+                            <td key={k.key} className="num">
+                              {rupiah(p[k.key])}
+                            </td>
+                          ))}
+                          <td className="num">{rupiah(p.remaining_billing)}</td>
+                          <td className="num">{p.remaining_quota}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 <div className="actions">
                   <button type="button" onClick={() => setLedger({ id, name: rows[0].client_name })}>
                     Rincian kumulatif
@@ -97,8 +129,10 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
             .filter((p) => p[kpi.key] !== 0)
             .map((p) => (
               <article key={p.package_id} className="clinic-item">
-                <strong>{p.client_name}</strong>
-                <p>{rupiah(p[kpi.key])}</p>
+                <div className="card-head">
+                  <p className="card-title">{p.client_name}</p>
+                  <strong className="num">{rupiah(p[kpi.key])}</strong>
+                </div>
                 <div className="actions">
                   <button
                     type="button"
@@ -195,11 +229,17 @@ function Ledger({ client, onClose }: { client: { id: string; name: string }; onC
       {data?.length === 0 && <NoRows />}
       {data?.map((e) => (
         <article key={`${e.kind}-${e.ref_id}`} className="clinic-item">
-          <strong>
-            {formatDateId(e.date)} · {e.description}
-          </strong>
-          <p>
-            Debit {rupiah(e.debit)} · Kredit {rupiah(e.credit)} · Saldo {rupiah(e.balance)}
+          <div className="card-head">
+            <div>
+              <p className="card-title">{e.description}</p>
+              <p className="card-meta">{formatDateId(e.date)}</p>
+            </div>
+            <div className="card-side">
+              <span>Saldo {rupiah(e.balance)}</span>
+            </div>
+          </div>
+          <p className="num">
+            Debit {rupiah(e.debit)}, Kredit {rupiah(e.credit)}
           </p>
         </article>
       ))}
@@ -217,21 +257,25 @@ export function PaymentsPage() {
   );
   return (
     <section className="clinic-page">
-      <Intro title="Pembayaran">
-        <p>Catat dan batalkan pembayaran dari Klien & Paket.</p>
-      </Intro>
+      <Intro title="Pembayaran" subtitle="Catat dan batalkan pembayaran dari Klien & Paket." />
       {picker}
       {feedback}
       {data?.[0].length === 0 && <NoRows />}
       {data?.[0].map((p) => (
-        <article key={p.id} className="clinic-item">
-          <strong>
-            {data[1].find((c) => c.id === p.client_id)?.name ?? 'Klien'} · {rupiah(p.amount)}
-          </strong>
-          <p>
-            {formatDateId(p.received_on)} · {p.method} · dibagi ke {p.allocations.length} paket
-            {p.voided_at ? ` · Dibatalkan: ${p.void_reason}` : ''}
-          </p>
+        <article key={p.id} className={`clinic-item${p.voided_at ? ' read' : ''}`}>
+          <div className="card-head">
+            <div>
+              <p className="card-title">{data[1].find((c) => c.id === p.client_id)?.name ?? 'Klien'}</p>
+              <p className="card-meta">
+                {formatDateId(p.received_on)}, {p.method}, dibagi ke {p.allocations.length} paket
+              </p>
+            </div>
+            <div className="card-side">
+              <span className="num">{rupiah(p.amount)}</span>
+              {p.voided_at ? <Badge tone="danger">Dibatalkan</Badge> : null}
+            </div>
+          </div>
+          {p.voided_at ? <p>Alasan batal: {p.void_reason}</p> : null}
         </article>
       ))}
     </section>

@@ -12,12 +12,14 @@ import {
   monthColumns,
   monthKey,
   packageCounts,
-  shortCodes,
   summaryTotals,
   visiblePackages,
   weekdayOf,
 } from '../utils/calendar';
-import { formatDateId } from '../utils/recap';
+import { formatDateId, getTodayIsoDate } from '../utils/recap';
+import { CodeChip, QuotaBeads, ServiceTag } from '../components/Ui';
+
+const DAY_SHORT = ['Mg', 'Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb'];
 
 export type AttendanceView = 'kalender' | 'verifikasi' | 'hubungkan';
 
@@ -91,6 +93,10 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
   const verifiedIds = (match: (s: TherapistSession) => boolean) =>
     attendance.sessions.filter((s) => s.status === 'verified' && match(s)).map((s) => s.id);
 
+  const today = getTodayIsoDate();
+  const dayClass = (date: string, weekday: number, extra = '') =>
+    [extra, weekday === 6 ? 'sat' : '', date === today ? 'today' : ''].filter(Boolean).join(' ') || undefined;
+
   function count(n: number, title: string, ids: string[]) {
     return (
       <button type="button" className="link-number" onClick={() => setDetail({ kind: 'list', title, ids })}>
@@ -101,7 +107,18 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
 
   return (
     <section className="clinic-page">
-      <Intro title={view === 'verifikasi' ? `Perlu verifikasi (${pending.length})` : view === 'hubungkan' ? `Perlu dihubungkan ke paket (${unlinked.length})` : 'Absensi'}>
+      <Intro
+        title={view === 'verifikasi' ? `Perlu verifikasi (${pending.length})` : view === 'hubungkan' ? `Perlu dihubungkan ke paket (${unlinked.length})` : 'Absensi'}
+        subtitle={
+          view === 'verifikasi' && !readOnly
+            ? 'Sesi dari portal terapis yang menunggu dicek admin.'
+            : view === 'hubungkan' && !readOnly
+              ? 'Sesi lama yang belum terhubung ke paket. Hubungkan agar kuota benar.'
+              : readOnly
+                ? 'Kalender per paket. Pilih sel untuk melihat sesi.'
+                : 'Kalender per paket. Pilih sel untuk melihat, mencatat, atau mengoreksi sesi.'
+        }
+      >
         {closed && <p role="status">Bulan ini sudah ditutup. Catatan terkunci.</p>}
       </Intro>
       {feedback}
@@ -114,9 +131,18 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
               <SessionCard key={s.id} session={s} context={context} showClient />
             ) : (
               <article key={s.id} className="clinic-item">
-                <strong>
-                  {clientName(s.client_id)} · {formatDateId(s.service_date)}
-                </strong>
+                <div className="card-head">
+                  <div>
+                    <p className="card-title">
+                      {clientName(s.client_id)} <ServiceTag code={serviceCode(s.service_type_id)} />
+                    </p>
+                    <p className="card-meta">{formatDateId(s.service_date)}</p>
+                  </div>
+                  <div className="card-side">
+                    <CodeChip code={s.attendance_code} pending={s.status === 'pending'} />
+                    <span>{s.duration_minutes} mnt</span>
+                  </div>
+                </div>
                 <LinkPackageForm session={s} context={context} />
               </article>
             ),
@@ -144,13 +170,21 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
               </select>
             </label>
           </div>
-          <p className="flex flex-wrap gap-2 text-xs">
+          <p className="legend">
             {codes.map((c) => (
-              <span key={c} className={`code-chip code-${c}`}>
-                {shortCodes[c]} · {codeLabels[c]}
+              <span key={c}>
+                <CodeChip code={c} /> {codeLabels[c]}
               </span>
             ))}
-            <span>⧗ garis putus-putus = menunggu verifikasi</span>
+            <span>
+              <CodeChip code="hadir" pending /> Menunggu verifikasi
+            </span>
+            <span>
+              <span className="sched-dot" aria-hidden /> Jadwal awal
+            </span>
+            <span>
+              <QuotaBeads quota={3} remaining={1} label="" /> Manik kuota: terisi = terpakai, kosong = sisa
+            </span>
           </p>
           {packages.length === 0 ? (
             <NoRows />
@@ -162,7 +196,9 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                     <th rowSpan={2} className="sheet-name">Klien & paket</th>
                     <th rowSpan={2}>Baris</th>
                     <th colSpan={weekdayCount}>Senin–Jumat</th>
-                    <th colSpan={columns.length - weekdayCount}>Sabtu</th>
+                    <th colSpan={columns.length - weekdayCount} className="sat group-sat">
+                      Sabtu
+                    </th>
                     {codes.map((c) => (
                       <th key={c} rowSpan={2}>{codeLabels[c]}</th>
                     ))}
@@ -170,7 +206,10 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                   </tr>
                   <tr>
                     {columns.map((c) => (
-                      <th key={c.date}>{c.day}</th>
+                      <th key={c.date} className={dayClass(c.date, c.weekday, 'day')} aria-label={formatDateId(c.date)}>
+                        <small>{DAY_SHORT[c.weekday]}</small>
+                        <b>{c.day}</b>
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -181,28 +220,33 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                     const remaining = rows.find((r) => r.package_id === p.id)?.remaining ?? p.remaining_quota;
                     return (
                       <Fragment key={p.id}>
-                        <tr>
+                        <tr className="plan-row">
                           <th rowSpan={2} className="sheet-name">
-                            {clientName(p.client_id)}
-                            <small>
-                              {serviceCode(p.service_type_id)} · {p.quota} sesi · {p.start_month.slice(0, 7)}
-                            </small>
+                            <span className="client">{clientName(p.client_id)}</span>
+                            <span className="pkg">
+                              <ServiceTag code={serviceCode(p.service_type_id)} /> {p.quota} sesi, mulai {p.start_month.slice(0, 7)}
+                            </span>
+                            {services.find((x) => x.id === p.service_type_id)?.consumes_quota !== false && (
+                              <QuotaBeads quota={p.quota} remaining={remaining} />
+                            )}
                             {!readOnly && (
                               <button type="button" className="link-number" onClick={() => setDetail({ kind: 'schedule', pkg: p })}>
                                 Jadwal
                               </button>
                             )}
                           </th>
-                          <td>Jadwal awal</td>
+                          <td className="row-label">Jadwal awal</td>
                           {columns.map((c) => (
-                            <td key={c.date}>{cell(p.id, c.date).schedules.length ? '●' : ''}</td>
+                            <td key={c.date} className={dayClass(c.date, c.weekday)}>
+                              {cell(p.id, c.date).schedules.length ? <span className="sched-dot" role="img" aria-label="Terjadwal" /> : ''}
+                            </td>
                           ))}
                           {codes.map((code) => (
-                            <td key={code} rowSpan={2}>
+                            <td key={code} rowSpan={2} className="sum">
                               {count(counts[code], `${label} · ${codeLabels[code]}`, verifiedIds((s) => s.package_id === p.id && s.attendance_code === code && (!therapist || s.therapist_id === therapist)))}
                             </td>
                           ))}
-                          <td rowSpan={2}>
+                          <td rowSpan={2} className="sum">
                             <button
                               type="button"
                               className="link-number"
@@ -220,12 +264,12 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                             </button>
                           </td>
                         </tr>
-                        <tr>
-                          <td>Realisasi</td>
+                        <tr className="real-row">
+                          <td className="row-label">Realisasi</td>
                           {columns.map((c) => {
                             const value = cell(p.id, c.date);
                             return (
-                              <td key={c.date}>
+                              <td key={c.date} className={dayClass(c.date, c.weekday)}>
                                 <button
                                   type="button"
                                   className="sheet-cell"
@@ -233,10 +277,7 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                                   onClick={() => setDetail({ kind: 'cell', pkg: p, date: c.date })}
                                 >
                                   {value.sessions.slice(0, 2).map((s) => (
-                                    <span key={s.id} className={`code-chip code-${s.attendance_code}${s.status === 'pending' ? ' pending' : ''}`}>
-                                      {shortCodes[s.attendance_code]}
-                                      {s.status === 'pending' ? '⧗' : ''}
-                                    </span>
+                                    <CodeChip key={s.id} code={s.attendance_code} pending={s.status === 'pending'} />
                                   ))}
                                   {value.sessions.length > 2 ? <span>+{value.sessions.length - 2}</span> : null}
                                   {value.sessions.length === 0 ? '·' : null}
@@ -255,16 +296,19 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
           {outside.length > 0 && (
             <section className="clinic-panel">
               <header>
-                <h2>Di luar kalender (Minggu)</h2>
+                <h2>Di luar kalender: {outside.length} catatan di hari Minggu</h2>
+                <p className="panel-note">Kalender hanya Senin sampai Sabtu. Catatan ini tetap dihitung.</p>
               </header>
               {outside.map((line) => (
                 <p key={line}>{line}</p>
               ))}
             </section>
           )}
-          <p role="status">
-            Seluruh klinik bulan ini: kuota {attendance.summary.totals.quota} · sisa {attendance.summary.totals.remaining} · hangus karena
-            berhenti {attendance.summary.totals.forfeited}
+          <p role="status" className="status-strip">
+            <strong>Seluruh klinik bulan ini</strong>
+            <span>Kuota {attendance.summary.totals.quota}</span>
+            <span>Sisa {attendance.summary.totals.remaining}</span>
+            <span>Hangus karena berhenti {attendance.summary.totals.forfeited}</span>
           </p>
           {rows.length > 0 && (
             <section className="clinic-panel">
@@ -298,7 +342,7 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                             <td>{r.quota ? `${r.remaining}/${r.quota}` : '–'}</td>
                           </tr>
                         ))}
-                        <tr className="font-semibold">
+                        <tr className="subtotal-row">
                           <td colSpan={2}>Total {group.name}</td>
                           {codes.map((c) => (
                             <td key={c}>{group.total[c]}</td>
@@ -307,7 +351,7 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
                         </tr>
                       </Fragment>
                     ))}
-                    <tr className="font-bold">
+                    <tr className="total-row">
                       <td colSpan={2}>Total</td>
                       {codes.map((c) => (
                         <td key={c}>{totals.total[c]}</td>

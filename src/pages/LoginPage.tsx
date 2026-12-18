@@ -1,6 +1,7 @@
 import { uiError } from '../utils/ui';
 import { useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, KeyRound, RotateCcw, ShieldCheck } from 'lucide-react';
+import { AlertCircle, RotateCcw } from 'lucide-react';
+import { BcdcLogo } from '../components/Brand';
 import { useAuth } from '../context/AuthContext';
 import { dataService } from '../services/dataService';
 import type { DemoAccountInfo } from '../services/demoData';
@@ -63,15 +64,14 @@ export function LoginPage() {
 
   return (
     <div className="app-shell flex min-h-screen items-center justify-center px-4 py-10 sm:py-16">
-      <div className="w-full max-w-md space-y-5">
+      <div className="w-full max-w-sm space-y-5">
         <div className="text-center">
-          <div className="brand-mark mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-600 text-white">
-            <ShieldCheck className="h-6 w-6" />
+          <div className="mx-auto mb-4 flex justify-center">
+            <BcdcLogo size={88} />
           </div>
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-teal-700">BCDC / Absensi</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Selamat datang kembali</h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Masuk dengan akun pribadi untuk mencatat atau memverifikasi sesi layanan.
+          <h1 className="text-[1.75rem] font-bold tracking-tight text-[var(--bcdc-ink)]">BCDC Absensi</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--bcdc-muted)]">
+            Masuk dengan username dari admin klinik.
           </p>
         </div>
 
@@ -86,7 +86,7 @@ export function LoginPage() {
           </div>
         ) : null}
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_18px_50px_rgba(25,64,57,0.08)] sm:p-8">
+        <div className="login-card">
           {displayedError ? (
             <div role="alert" className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
@@ -96,7 +96,7 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="username" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="username" className="block text-sm font-semibold text-[var(--bcdc-ink)]">
                 Username
               </label>
               <input
@@ -106,12 +106,12 @@ export function LoginPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Username Anda"
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                className="mt-1.5 block min-h-11 w-full rounded-lg border border-[#c9d1e3] bg-white px-3 text-base text-[var(--bcdc-ink)] placeholder:text-[var(--bcdc-faint)]"
               />
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="password" className="block text-sm font-semibold text-[var(--bcdc-ink)]">
                 Kata Sandi
               </label>
               <input
@@ -121,16 +121,15 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                className="mt-1.5 block min-h-11 w-full rounded-lg border border-[#c9d1e3] bg-white px-3 text-base text-[var(--bcdc-ink)] placeholder:text-[var(--bcdc-faint)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="primary min-h-12 w-full text-[15px]"
             >
-              <KeyRound className="h-4 w-4" />
               {submitting ? 'Memproses...' : 'Masuk'}
             </button>
           </form>
@@ -138,13 +137,11 @@ export function LoginPage() {
           {isDemo ? (
             <div className="mt-6 border-t border-slate-200 pt-4">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Akun Uji Cepat
-                </p>
+                <p className="text-xs font-semibold text-slate-500">Akun uji cepat</p>
                 <button
                   type="button"
                   onClick={handleResetDemo}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                  className="inline-flex min-h-10 items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Reset Data Demo
@@ -168,7 +165,7 @@ export function LoginPage() {
                         <span className="font-medium text-slate-900">{acc.display_name}</span>
                         <span className="ml-2 text-slate-500">{loginId}</span>
                       </div>
-                      <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-700">
+                      <span className="badge badge-brand capitalize">
                         {acc.role}
                       </span>
                     </button>

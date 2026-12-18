@@ -32,9 +32,9 @@ export function NotificationsPage({ onReadChange }: { onReadChange?: () => void 
 
   return (
     <section className="clinic-page">
-      <Intro title="Notifikasi">
+      <Intro title="Notifikasi" subtitle={unread.length ? `${unread.length} belum dibaca` : undefined}>
         {unread.length > 0 && (
-          <button type="button" className="primary mt-3" disabled={busy} onClick={() => mark(unread)}>
+          <button type="button" className="btn-secondary" disabled={busy} onClick={() => mark(unread)}>
             Tandai semua dibaca
           </button>
         )}
@@ -43,15 +43,21 @@ export function NotificationsPage({ onReadChange }: { onReadChange?: () => void 
       {message && <p role="alert">{message}</p>}
       {data?.length === 0 && <NoRows />}
       {data?.map((n) => (
-        <article key={n.id} className="clinic-item">
-          <strong>
-            {titles[n.kind]}
-            {n.read_at ? '' : ' · baru'}
-          </strong>
-          <p>{formatDateId(n.created_at.slice(0, 10))}</p>
-          {sessionChanges(n.payload, name).map((line) => (
-            <p key={line}>{line}</p>
-          ))}
+        <article key={n.id} className={`clinic-item${n.read_at ? ' read' : ''}`}>
+          <div className="card-head">
+            <p className="card-title">
+              {!n.read_at && <span className="unread-dot" aria-label="Belum dibaca" role="img" />}
+              {titles[n.kind]}
+            </p>
+            <span className="faint">{formatDateId(n.created_at.slice(0, 10))}</span>
+          </div>
+          {sessionChanges(n.payload, name).length > 0 && (
+            <div className="diff">
+              {sessionChanges(n.payload, name).map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          )}
           {!n.read_at && (
             <div className="actions">
               <button type="button" disabled={busy} onClick={() => mark([n.id])}>
