@@ -47,7 +47,7 @@ it('loads the Product fixture twice and matches monthly KPIs, attendance and wor
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [fixtureId(2)]);
     await db.exec('set role authenticated');
     const finance = async (month: string) => (await db.query<{
-      report: { closed: boolean; summary: FinanceRow; packages: FinanceRow[]; reconciliation: Recon };
+      report: { closed: boolean; summary: FinanceRow; packages: FinanceRow[]; reconciliation: Recon; pending_sessions: number };
     }>('select report_finance_month($1) report', [month])).rows[0].report;
     const attendance = async (month: string) => (await db.query<{
       report: { totals: Attendance; rows: (Attendance & { package_id: string; therapist_id: string })[] };
@@ -78,6 +78,8 @@ it('loads the Product fixture twice and matches monthly KPIs, attendance and wor
     }
     expect([dec.summary.receivable_open, dec.summary.deferred_open, dec.summary.remaining_billing]).toEqual([0, 0, 1100000]);
     expect([jan.summary.receivable_open, jan.summary.deferred_open]).toEqual([0, 3625000]);
+    // Langkah 2: Januari punya satu sesi pending (412, 19 Jan); Desember sudah bersih.
+    expect([nov.pending_sessions, dec.pending_sessions, jan.pending_sessions]).toEqual([0, 0, 1]);
     expect(dec.packages.map(row => [row.package_id, ...kpis(row)]).sort()).toEqual([
       [fixtureId(301), 2000000, 875000, 0, 1125000],
       [fixtureId(302), 1100000, 200000, 0, 900000],

@@ -5,6 +5,8 @@
 -- Adjustments without a package are part of the summary cash_in / recognized (unchanged
 -- KPIs) but never of any package balance, so the reconciliation uses package mutations
 -- only and lists the unlinked amounts separately (unlinked_cash_in / unlinked_recognized).
+-- pending_sessions: active sessions still awaiting verification with service_date in M;
+-- their value is not recognized yet, so the month's figures can still change.
 
 create or replace function public.report_finance_month(p_month date) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -75,6 +77,8 @@ begin
       'remaining_billing',(s->>'remaining_billing')::bigint,
       'remaining_quota',(s->>'remaining_quota')::bigint),
     'reconciliation',r,
+    'pending_sessions',(select count(*) from public.sessions
+      where status='pending' and deleted_at is null and service_date>=p_month and service_date<m_end),
     'packages',rows);
 end;
 $$;

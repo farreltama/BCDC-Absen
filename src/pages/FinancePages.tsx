@@ -120,6 +120,12 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
               </button>
             ))}
           </div>
+          {report.pending_sessions > 0 && (
+            <p role="status" className="pending-note">
+              <strong>{report.pending_sessions} sesi {period} belum diverifikasi.</strong> Angka bisa berubah sampai sesi
+              diverifikasi atau bulan ditutup.
+            </p>
+          )}
           <Reconciliation r={report.reconciliation} openLabel={`per ${prevEnd}`} closeLabel={`per ${monthEnd}`} />
           {canClose && (
             <div className="flex flex-wrap gap-2">

@@ -399,6 +399,8 @@ export interface MonthlyFinanceReport {
   closed: boolean;
   summary: AccrualSummary;
   reconciliation: FinanceReconciliation;
+  /** Sessions awaiting verification with service_date in the month (0007). */
+  pending_sessions: number;
   packages: PackageLedgerRow[];
 }
 

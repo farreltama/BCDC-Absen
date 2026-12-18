@@ -355,6 +355,7 @@ button.text-action:hover { text-decoration: underline; }
 .recon-formula { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-size: .875rem; color: var(--bcdc-ink); }
 .recon-warn { font-size: .8125rem; font-weight: 600; color: #9f1239; }
 .recon-note { font-size: .75rem; color: var(--bcdc-muted); }
+.pending-note { padding: .65rem 1rem; font-size: .8125rem; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-card); }
 
 /* ---------- Tables ---------- */
 .sheet-scroll, .table-scroll {
