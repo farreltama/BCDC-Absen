@@ -26,6 +26,17 @@ Branch `fase3/gelombang2`, dibuat dari `fase3/finance-rekonsiliasi` (81adf79). R
 | 18 | Pengingat Evaluasi: tindakan | Hanya menampilkan dan menunjukkan langkah (D1: paket Evaluasi tersendiri; "Buat paket Evaluasi" bila sisa 0). Tidak membuat paket atau sesi otomatis. Tampil di Dashboard untuk admin dan finance. | Evaluasi punya harga; pembuatannya harus keputusan admin. | Membuat paket Evaluasi otomatis. |
 | 19 | Sisa desain v2: dikerjakan | (a) **Periode bersama**: bulan/tahun disimpan satu tempat (`usePeriod` memakai store bersama), jadi berpindah halaman tidak mengembalikan bulan. Pemilih tetap di tiap halaman, bukan di bar atas. (b) **KPI vs bulan lalu**: kartu Kas Masuk dan Pendapatan Diakui menampilkan nilai bulan lalu apa adanya dari laporan bulan lalu (tanpa selisih yang dihitung di klien). Bila gagal dimuat, baris itu hilang. (c) **Verifikasi massal**: tab "Perlu verifikasi" punya tombol "Verifikasi n sesi" untuk sesi biasa (tanpa kelebihan menit, Ganti sudah tertaut, ada paket, bulan belum ditutup), dengan langkah konfirmasi, memanggil RPC verifikasi biasa satu per satu dan melaporkan yang gagal. Sesi lain tetap diperiksa manual. | Murah, tidak mengubah aturan, dan semua validasi tetap di server. Pemilih di bar atas butuh restrukturisasi header HP. | Selisih persen KPI (menghitung di klien); verifikasi massal tanpa konfirmasi. |
 | 20 | Sisa desain v2: ditunda | Panel detail klien (tabel + panel samping), bar komposisi pembayaran (alokasi per paket), toggle di Pengaturan beserta kunci "Dipakai N paket", font Figtree/Bahnschrift lokal, pemilih periode di bar atas, side sheet verifikasi dengan tab Semua/Biasa/Perlu dicek. | Butuh state seleksi atau data baru, restrukturisasi header, atau berkas font berlisensi yang harus diunduh dari pihak ketiga. Bukan inti MVP. Tampilan kartu yang ada sudah memuat informasi yang sama. | — |
+| 21 | Google Sheets | **Koneksi akun tidak dibuat** (butuh akun Google klinik oleh user). Disediakan tombol "CSV untuk Google Sheets": ZIP berisi lima CSV (UTF-8 BOM, sel teks berawalan `= + - @` diberi tanda `'` agar tidak jadi rumus) yang diimpor lewat File > Impor. | Spesifikasi §6 meminta cakupan OAuth sesempit mungkin, dan itu butuh proyek OAuth dan persetujuan. CSV memberi manfaat yang sama tanpa rahasia atau akun. | Sinkron otomatis dengan akun layanan (rahasia di klien dilarang). |
+
+## Rancangan sinkron Google Sheets (belum dibuat)
+
+Titik integrasi: `src/utils/exportWorkbook.ts` (`buildMonthlySheets`) sudah menghasilkan lima lembar sebagai baris sel murni, jadi lapisan sinkron cukup memetakan `SheetData[]` ke `spreadsheets.values.update`.
+
+1. **Akun dan cakupan.** Klinik membuat satu proyek Google Cloud dan klien OAuth (aplikasi web). Cakupan hanya `https://www.googleapis.com/auth/drive.file` (berkas yang dibuat atau dipilih aplikasi), bukan akses Drive penuh.
+2. **Tempat token.** Alur kode otorisasi dijalankan oleh **Edge Function Supabase** (`supabase/functions/sheets-sync`), bukan browser. Client secret dan refresh token disimpan sebagai rahasia fungsi atau di tabel khusus admin yang tidak dapat dibaca JWT mana pun. Frontend tidak pernah memegang rahasia.
+3. **Alur.** Admin menekan "Hubungkan Google" sekali, lalu memilih atau membuat satu spreadsheet. Tombol "Sinkron bulan ini" memanggil fungsi tersebut dengan `{year, month}`. Fungsi memverifikasi JWT admin aktif, memanggil RPC laporan yang sama dengan export, lalu menulis satu tab per lembar (nama tab = nama lembar, ditimpa penuh agar idempoten).
+4. **Izin.** Hanya admin (P3). Finance dan terapis ditolak di fungsi, bukan hanya di UI.
+5. **Yang perlu dari user.** Akun Google klinik, persetujuan layar OAuth, dan keputusan apakah satu berkas per bulan atau satu berkas dengan tab per bulan.
 
 ## Asumsi
 
@@ -34,4 +45,10 @@ Branch `fase3/gelombang2`, dibuat dari `fase3/finance-rekonsiliasi` (81adf79). R
 
 ## Ditunda
 
-(diisi di akhir)
+- Sinkron Google Sheets otomatis (butuh akun Google klinik). Pengganti: CSV. Rancangan di atas.
+- Format Excel belum divalidasi klinik (spesifikasi §6). Nama lembar dan urutan kolom mudah diubah di `exportWorkbook.ts`.
+- Panel detail klien, bar komposisi pembayaran, toggle Pengaturan, font lokal, pemilih periode di bar atas, side sheet verifikasi (lihat keputusan 20).
+- Q2 (durasi standar dan frekuensi Evaluasi) dan Q7 (Hangus admin di Selisih Terapis) menunggu klinik. Aturan sementara ada di keputusan 13 dan 17.
+- Mode demo tidak mendukung Gelombang 2 (A1): metode baru menolak dengan pesan "tidak tersedia di mode demo".
+- Pemeriksaan visual grafik dan tabel dengan data nyata belum dilakukan di browser (demo menolak Fase 3). QA diminta membuka Dashboard pada Supabase Preview.
+- `scripts/confidentiality-check.mjs` belum diperluas ke RPC baru. Tes database memastikan terapis mendapat `FORBIDDEN` pada semua RPC laporan baru.

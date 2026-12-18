@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { AdminSession, AttendanceSummary, MonthlyFinanceReport } from "../types/domain";
 import {
   buildMonthlySheets,
+  buildMonthlyCsvZip,
   buildMonthlyWorkbook,
+  csvZipFileName,
   EXPORT_SHEET_NAMES,
   workbookFileName,
   type WorkbookInput,
@@ -109,5 +111,14 @@ describe("monthly Excel export mapping", () => {
     for (let i = 1; i <= 5; i++) expect(parts.has(`xl/worksheets/sheet${i}.xml`)).toBe(true);
     expect(parts.get("xl/workbook.xml")).toContain("Jam &amp; Selisih Terapis");
     expect(workbookFileName(2026, 3)).toBe("BCDC-laporan-2026-03.xlsx");
+  });
+
+  it("also exports the five sheets as CSV files for Google Sheets", () => {
+    const parts = readStoredZip(buildMonthlyCsvZip(input));
+    expect([...parts.keys()]).toEqual([
+      "1-ringkasan.csv", "2-absensi.csv", "3-sesi.csv", "4-keuangan-paket.csv", "5-jam-selisih-terapis.csv",
+    ]);
+    expect(parts.get("3-sesi.csv")).toContain("Klien A");
+    expect(csvZipFileName(2026, 12)).toBe("BCDC-laporan-2026-12-csv.zip");
   });
 });

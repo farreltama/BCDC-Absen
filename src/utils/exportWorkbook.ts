@@ -7,7 +7,8 @@ import type {
   TherapistDiscrepancy,
   TherapistHoursRow,
 } from "../types/domain";
-import { buildXlsx, type Cell, type SheetData } from "./xlsx";
+import { csvFileName, sheetToCsv } from "./csv";
+import { buildXlsx, zipStore, type Cell, type SheetData } from "./xlsx";
 
 export interface ExportLookups {
   clients: ReadonlyMap<string, string>;
@@ -248,4 +249,19 @@ export function buildMonthlySheets(input: WorkbookInput): SheetData[] {
 
 export function buildMonthlyWorkbook(input: WorkbookInput): Uint8Array {
   return buildXlsx(buildMonthlySheets(input));
+}
+
+export function csvZipFileName(year: number, month: number): string {
+  return `BCDC-laporan-${year}-${String(month).padStart(2, "0")}-csv.zip`;
+}
+
+/** The same five sheets as separate CSV files in one ZIP, ready for File > Import in Google Sheets. */
+export function buildMonthlyCsvZip(input: WorkbookInput): Uint8Array {
+  const encoder = new TextEncoder();
+  return zipStore(
+    buildMonthlySheets(input).map((sheet, i) => ({
+      name: `${i + 1}-${csvFileName(sheet.name)}`,
+      data: encoder.encode(sheetToCsv(sheet)),
+    })),
+  );
 }
