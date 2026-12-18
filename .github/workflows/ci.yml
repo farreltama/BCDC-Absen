@@ -54,6 +54,9 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: latest
+      - if: steps.gate.outputs.migrations == 'true'
+        name: Catat versi Supabase CLI yang terpasang
+        run: supabase --version
       - name: Jalankan Supabase lokal dan terapkan migrasi
         if: steps.gate.outputs.migrations == 'true'
         run: |
