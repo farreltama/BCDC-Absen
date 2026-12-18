@@ -1552,7 +1552,7 @@ isOneToOne: false
 { Args: { "p_month": string }; Returns: Json
                            },
 "report_client_ledger":
-{ Args: { "p_client_id": string }; Returns: Json
+{ Args: { "p_client_id": string,"p_month"?: string }; Returns: Json
                            },
 "report_finance_month":
 { Args: { "p_month": string }; Returns: Json

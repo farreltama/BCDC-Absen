@@ -15,7 +15,7 @@ import type {
   BulkScheduleInput,
   Client,
   ClientInput,
-  ClientLedgerEntry,
+  ClientLedger,
   ClientPackage,
   ClinicSettings,
   CreateAdjustmentInput,
@@ -266,7 +266,8 @@ export interface BillingService {
   ): Promise<MonthlyAttendanceV3>;
   getAttendanceSummary(year: number, month: number): Promise<AttendanceSummary>;
   getFinanceReport(year: number, month: number): Promise<MonthlyFinanceReport>;
-  getClientLedger(clientId: string): Promise<ClientLedgerEntry[]>;
+  /** Without year/month: whole history. */
+  getClientLedger(clientId: string, year?: number, month?: number): Promise<ClientLedger>;
 
   // Therapist notifications (money-free)
   listTherapistNotifications(): Promise<TherapistNotification[]>;
@@ -805,8 +806,11 @@ export function createSupabaseBillingService(
     async getFinanceReport(year, month) {
       return rpc(rpcName.financeReport, { p_month: monthStart(year, month) });
     },
-    async getClientLedger(clientId) {
-      return rpc(rpcName.clientLedger, { p_client_id: clientId });
+    async getClientLedger(clientId, year, month) {
+      return rpc(rpcName.clientLedger, {
+        p_client_id: clientId,
+        p_month: year && month ? monthStart(year, month) : null,
+      });
     },
 
     async listTherapistNotifications() {

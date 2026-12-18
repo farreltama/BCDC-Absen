@@ -5,7 +5,7 @@ import { FormModal, rupiah, useSubmissionId, value } from '../components/Form';
 import { Modal } from '../components/Modal';
 import { Badge } from '../components/Ui';
 import { Lock } from 'lucide-react';
-import type { AccrualSummary, FinanceReconciliation, MonthClosing, PackageLedgerRow } from '../types/domain';
+import type { AccrualSummary, ClientLedgerEntry, FinanceReconciliation, MonthClosing, PackageLedgerRow } from '../types/domain';
 import { monthKey } from '../utils/calendar';
 import { MONTH_NAMES_ID, formatDateId } from '../utils/recap';
 
@@ -217,7 +217,15 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
             ))}
         </Modal>
       )}
-      {ledger && <Ledger client={ledger} onClose={() => setLedger(null)} />}
+      {ledger && (
+        <Ledger
+          client={ledger}
+          year={year}
+          month={month}
+          labels={{ period, openLabel: `per ${prevEnd}`, closeLabel: `per ${monthEnd}` }}
+          onClose={() => setLedger(null)}
+        />
+      )}
       {dialog === 'close' && (
         <FormModal
           title={`Closing ${period}`}
@@ -290,28 +298,126 @@ function AdjustmentForm({ closings, packages, onClose, done }: { closings: Month
   );
 }
 
-function Ledger({ client, onClose }: { client: { id: string; name: string }; onClose: () => void }) {
-  const { data, feedback } = useResource(useCallback(() => dataService.getClientLedger(client.id), [client.id]));
+const ledgerLabels: Record<string, string> = {
+  registrasi: 'Registrasi',
+  hangus_berhenti: 'Sisa kuota hangus (paket dihentikan)',
+};
+
+/** Label buku besar yang mudah dibaca dari label event server. */
+function describeEntry(e: ClientLedgerEntry): string {
+  const [head, ...rest] = e.description.split(':');
+  if (head === 'sesi') return `Sesi ${rest[0]} · ${rest[1]}`;
+  if (head === 'pembayaran') return `Pembayaran (${rest.join(':')})`;
+  if (head === 'adjustment') return `Adjustment: ${rest.join(':')}`;
+  return ledgerLabels[head] ?? e.description;
+}
+
+function balanceText(balance: number): string {
+  if (balance > 0) return `Piutang ${rupiah(balance)}`;
+  if (balance < 0) return `DdM ${rupiah(-balance)}`;
+  return rupiah(0);
+}
+
+function LedgerRows({ entries }: { entries: ClientLedgerEntry[] }) {
   return (
-    <Modal title={`Buku besar · ${client.name}`} onClose={onClose}>
-      {feedback}
-      {data?.length === 0 && <NoRows />}
-      {data?.map((e) => (
-        <article key={`${e.kind}-${e.ref_id}`} className="clinic-item">
-          <div className="card-head">
-            <div>
-              <p className="card-title">{e.description}</p>
-              <p className="card-meta">{formatDateId(e.date)}</p>
-            </div>
-            <div className="card-side">
-              <span>Saldo {rupiah(e.balance)}</span>
-            </div>
-          </div>
-          <p className="num">
-            Debit {rupiah(e.debit)}, Kredit {rupiah(e.credit)}
-          </p>
-        </article>
+    <>
+      {entries.map((e) => (
+        <tr key={`${e.kind}-${e.ref_id}`}>
+          <td>{formatDateId(e.date)}</td>
+          <td>{describeEntry(e)}</td>
+          <td className="num">{e.debit ? rupiah(e.debit) : ''}</td>
+          <td className="num">{e.credit ? rupiah(e.credit) : ''}</td>
+          <td className="num">{balanceText(e.balance)}</td>
+        </tr>
       ))}
+    </>
+  );
+}
+
+/** Rincian kumulatif per paket: saldo awal, mutasi bulan (Debit = diakui, Kredit = kas), saldo akhir. */
+function Ledger({
+  client,
+  year,
+  month,
+  labels,
+  onClose,
+}: {
+  client: { id: string; name: string };
+  year: number;
+  month: number;
+  labels: { period: string; openLabel: string; closeLabel: string };
+  onClose: () => void;
+}) {
+  const { data, feedback } = useResource(
+    useCallback(() => dataService.getClientLedger(client.id, year, month), [client.id, year, month]),
+  );
+  return (
+    <Modal title={`Buku besar · ${client.name} · ${labels.period}`} onClose={onClose}>
+      {feedback}
+      {data?.packages.length === 0 && <NoRows />}
+      {data?.packages.map((p) => {
+        const before = p.entries.filter((e) => !e.in_month);
+        const inMonth = p.entries.filter((e) => e.in_month);
+        return (
+          <section key={p.package_id} className="clinic-item ledger-package">
+            <p className="card-title">
+              {p.service_name} · mulai {MONTH_NAMES_ID[Number(p.start_month.slice(5, 7)) - 1]} {p.start_month.slice(0, 4)} · kuota{' '}
+              {p.quota}
+            </p>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Keterangan</th>
+                    <th className="num">Debit (diakui)</th>
+                    <th className="num">Kredit (kas)</th>
+                    <th className="num">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="ledger-total">
+                    <td colSpan={4}>Saldo awal {labels.openLabel}</td>
+                    <td className="num">{balanceText(p.opening_balance)}</td>
+                  </tr>
+                  <LedgerRows entries={inMonth} />
+                  {inMonth.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="muted">
+                        Tidak ada mutasi {labels.period}.
+                      </td>
+                    </tr>
+                  )}
+                  <tr className="ledger-total">
+                    <td colSpan={2}>Saldo akhir {labels.closeLabel}</td>
+                    <td className="num">{rupiah(p.debit)}</td>
+                    <td className="num">{rupiah(p.credit)}</td>
+                    <td className="num">{balanceText(p.closing_balance)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            {before.length > 0 && (
+              <details>
+                <summary>Riwayat sebelum {labels.period} ({before.length} transaksi)</summary>
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <tbody>
+                      <LedgerRows entries={before} />
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
+          </section>
+        );
+      })}
+      {data && data.packages.length > 0 && (
+        <p className="ledger-subtotal num">
+          Subtotal klien: saldo awal {balanceText(data.totals.opening_balance)}, Debit {rupiah(data.totals.debit)}, Kredit{' '}
+          {rupiah(data.totals.credit)}. Saldo akhir: Piutang {rupiah(data.totals.receivable)}, DdM {rupiah(data.totals.deferred)}.
+        </p>
+      )}
     </Modal>
   );
 }

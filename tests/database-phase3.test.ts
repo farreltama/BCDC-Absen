@@ -243,7 +243,22 @@ it('reports cross-month accrual for the Adi example, then closes the month and u
       .toEqual([exp.cash_in, exp.recognized, exp.receivable, exp.deferred, exp.remaining_quota]);
   expect((await pkgRow(PADI)).payment_status).toBe('lunas');
   const ledger = await json('report_client_ledger', ADI);
-  expect(ledger.filter((e: any) => e.package_id === PADI).at(-1).balance).toBe(0);
+  const ledgerPkg = ledger.packages.find((x: any) => x.package_id === PADI);
+  expect([ledgerPkg.entries.at(-1).balance, ledgerPkg.closing_balance]).toEqual([0, 0]);
+  // 0008: month filter, opening balance and closing balance equal the monthly report (test e).
+  const octLedger = await json('report_client_ledger', ADI, '2026-10-01');
+  for (const [month, ledgerMonth] of [['2026-10-01', octLedger], ['2026-11-01', await json('report_client_ledger', ADI, '2026-11-01')]]) {
+    const report = await finance(month as string);
+    for (const lp of (ledgerMonth as any).packages) {
+      const rp = pkgReport(report, lp.package_id) ?? { receivable: 0, deferred: 0, receivable_open: 0, deferred_open: 0 };
+      expect([lp.receivable, lp.deferred], lp.package_id).toEqual([rp.receivable, rp.deferred]);
+      expect(lp.opening_balance).toBe(rp.receivable_open - rp.deferred_open);
+      expect(lp.opening_balance + lp.debit - lp.credit).toBe(lp.closing_balance);
+    }
+  }
+  expect(octLedger.packages.flatMap((x: any) => x.entries).every((e: any) => e.date < '2026-11-01')).toBe(true);
+  expect(octLedger.packages.map((x: any) => [x.service_name, x.start_month, x.quota]))
+    .toEqual([['Terapi Wicara', '2026-10-01', 8]]);
 
   await fails(call('admin_close_month', '2026-10-01', null), 'FORBIDDEN');
   await as(admin);

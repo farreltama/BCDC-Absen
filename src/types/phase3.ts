@@ -36,6 +36,8 @@ export const MONEY_FIELD_NAMES = [
   "debit",
   "credit",
   "balance",
+  "opening_balance",
+  "closing_balance",
   "payment_status",
 ] as const;
 
@@ -416,6 +418,35 @@ export interface ClientLedgerEntry {
   credit: number;
   balance: number;
   ref_id: string;
+  /** True for events inside the selected month; earlier events build the opening balance. */
+  in_month: boolean;
+}
+
+/** Ledger totals: balance = recognized - cash, positive = receivable, negative = deferred. */
+export interface ClientLedgerTotals {
+  opening_balance: number;
+  debit: number;
+  credit: number;
+  closing_balance: number;
+  receivable: number;
+  deferred: number;
+}
+
+export interface ClientLedgerPackage extends ClientLedgerTotals {
+  package_id: string;
+  service_name: string;
+  start_month: string;
+  quota: number;
+  status: string;
+  entries: ClientLedgerEntry[];
+}
+
+/** report_client_ledger(p_client_id, p_month) (0009): events dated before the end of the month. */
+export interface ClientLedger {
+  client_id: string;
+  month: string | null;
+  packages: ClientLedgerPackage[];
+  totals: ClientLedgerTotals;
 }
 
 export interface AttendanceSummaryRow {
