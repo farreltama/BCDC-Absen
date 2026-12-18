@@ -69,7 +69,7 @@ Gejala yang pernah dilaporkan: login admin gagal dengan HTTP 400. Ikuti urutan i
 | A12 | S8 | Terapi TW dengan aktual 75. | Tidak ada isian kelebihan. Nilai tetap 225.000. | [ ] | [ ] | |
 | A13 | S9 | Sebelum closing: koreksi sesi terverifikasi 20 Okt dari 60 ke 45. Coba pindahkan sesi 30 Okt ke 2 Nov. | Koreksi diterima, riwayat tercatat, terapis menerima notifikasi tanpa nominal. Pemindahan ditolak (harus lewat adjustment). | [ ] | [ ] | |
 | A14 | S9 | Closing **Oktober 2026**. Lalu coba: koreksi sesi Oktober, tambah jadwal Oktober, catat pembayaran bertanggal Oktober, void pembayaran Oktober. | Semua ditolak: "Bulan Oktober sudah ditutup". | [ ] | [ ] | |
-| A15 | S9 | Adjustment **−225.000** dengan alasan, bulan efektif November, rujukan Oktober. Coba juga adjustment tanpa alasan. | Pendapatan Oktober tetap seperti saat closing. November menampilkan baris −225.000 yang bisa dibuka sampai alasan dan rujukan. Tanpa alasan ditolak. | [ ] | [ ] | |
+| A15 | S9 | Adjustment **−225.000** dengan alasan, bulan efektif November, rujukan Oktober. Coba juga adjustment tanpa alasan. **Setelah build rekonsiliasi (0008) ter-deploy:** adjustment wajib memilih satu paket, dan pilihan "Tanpa paket" tidak ada lagi. Tanpa paket ditolak (ADJUSTMENT_PACKAGE_REQUIRED). | Pendapatan Oktober tetap seperti saat closing. November menampilkan baris −225.000 yang bisa dibuka sampai alasan dan rujukan. Tanpa alasan ditolak. | [ ] | [ ] | |
 | A16 | S12 | Absensi → Ringkasan Oktober. Bandingkan dengan tabel S12 (data Dara/Bima/Citra, bila disiapkan). | Angka per terapis per klien sama. Sesi menunggu tidak dihitung. Sisa paket dijumlah sekali di Total. Setiap angka bisa diklik ke daftar sesi. | [ ] | [ ] | |
 | A17 | S14 | Paket TW 8: isi massal 8 jadwal tiap Selasa, lalu tambah jadwal ke-9. | Jadwal ke-9 ditolak. Sisa tetap 8/8 dan pendapatan 0 sebelum ada realisasi. | [ ] | [ ] | |
 | A18 | S15 | Absensi → panel **Perlu dihubungkan ke paket (n)**. Hubungkan satu sesi lama ke paket yang cocok. | Sesi Fase 2 tanpa paket muncul di panel dan tidak masuk Ringkasan/pendapatan. Setelah dihubungkan, n turun 1 dan sesi masuk Ringkasan serta kuota paket. | [ ] | [ ] | |
@@ -77,6 +77,9 @@ Gejala yang pernah dilaporkan: login admin gagal dengan HTTP 400. Ikuti urutan i
 | A20 | R12 | Login sebagai `terapis.r` (resign, P4). | Login ditolak atau semua aksi ditolak. Sesi lamanya tetap muncul di laporan admin. | [ ] | [ ] | |
 
 ## 3. Finance (`finance.uji`)
+
+
+> **Catatan setelah build rekonsiliasi (branch `fase3/finance-rekonsiliasi`, migrasi 0007–0009) ter-deploy.** Kartu Kas Masuk dan Pendapatan Diakui berlabel *Mutasi*; Piutang, Diterima di Muka, dan Sisa Tagihan Paket berlabel *Saldo*. Tambahan yang diuji: saldo awal per paket, blok Rekonsiliasi (selisih harus 0), peringatan sesi pending di bulan itu, dan buku besar per paket dengan saldo awal, mutasi, serta saldo akhir. Sesi pending bertanggal masa depan tidak bisa diverifikasi admin (FUTURE_SERVICE_DATE) sampai tanggalnya tiba.
 
 | # | Skenario | Langkah | Hasil yang diharapkan | Laptop | HP | Bukti |
 |---|---|---|---|---|---|---|
