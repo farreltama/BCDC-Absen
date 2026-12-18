@@ -493,6 +493,63 @@ export interface MonthlyAttendanceV3 {
   summary: AttendanceSummary;
 }
 
+// ------------------------------------------------- Gelombang 2 reports (no money)
+
+/** report_therapist_hours: working minutes of verified sessions, Monday-Friday vs Saturday (R11). */
+export interface TherapistHoursRow {
+  therapist_id: string;
+  therapist_name: string;
+  weekday_minutes: number;
+  saturday_minutes: number;
+  /** Sessions on Sunday are kept visible instead of being dropped. */
+  sunday_minutes: number;
+  total_minutes: number;
+}
+
+export type DiscrepancyLabel =
+  | "sesuai"
+  | "dikoreksi"
+  | "menunggu verifikasi"
+  | "tanpa laporan terapis";
+
+export interface DiscrepancySession {
+  session_id: string;
+  service_date: string;
+  client_id: string;
+  reported_minutes: number;
+  admin_minutes: number;
+  label: DiscrepancyLabel;
+}
+
+/** A11: difference = admin minutes - reported minutes. */
+export interface TherapistDiscrepancy {
+  therapist_id: string;
+  therapist_name: string;
+  reported_minutes: number;
+  admin_minutes: number;
+  difference_minutes: number;
+  sessions: DiscrepancySession[];
+}
+
+/** report_service_hours (0010): working minutes per service for the donut chart. */
+export interface ServiceHoursRow {
+  service_type_id: string;
+  code: string;
+  name: string;
+  minutes: number;
+  sessions: number;
+}
+
+/** report_attendance_trend (0010): verified session counts per month, oldest first. */
+export interface AttendanceTrendPoint {
+  month: string; // YYYY-MM-01
+  hadir: number;
+  ganti: number;
+  izin: number;
+  hutang: number;
+  hangus: number;
+}
+
 // -------------------------------------------------------------- notifications
 
 export interface TherapistNotification {

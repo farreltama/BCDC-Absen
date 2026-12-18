@@ -225,7 +225,7 @@ function AuthenticatedShell() {
                 <AttendancePage readOnly={profile.role !== 'admin'} view={route.tab as AttendanceView | undefined} />
               )}
               {route.page === 'keuangan' && route.tab !== 'pembayaran' && (
-                <FinanceReportPage canClose={profile.role === 'admin'} />
+                <FinanceReportPage canClose={profile.role === 'admin'} canExport={profile.role === 'admin'} />
               )}
               {route.page === 'keuangan' && route.tab === 'pembayaran' && <PaymentsPage />}
               {profile.role === 'admin' && route.page === 'pengaturan' && <SettingsPage />}

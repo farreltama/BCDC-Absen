@@ -1,0 +1,23 @@
+# Catatan Gelombang 2 (Fase 3)
+
+Branch `fase3/gelombang2`, dibuat dari `fase3/finance-rekonsiliasi` (81adf79). Rumus akuntansi **tidak diubah**. Semua angka uang tetap dihitung di database. Terapis tidak pernah menerima nominal. User menyerahkan pilihan kepada pengembang selama tidur, jadi setiap pilihan di bawah memakai rekomendasi dan dicatat di sini.
+
+## Keputusan
+
+| # | Butir | Keputusan | Alasan | Alternatif yang tidak dipilih |
+|---|---|---|---|---|
+| 1 | Export Excel: library | Penulis XLSX sendiri (`src/utils/xlsx.ts`, ±250 baris, tanpa dependensi). ZIP "stored" + XML inline-string. | Tidak ada paket baru, jadi tidak ada advisory keamanan. SheetJS `xlsx` di npm (0.18.5) punya advisory aktif yang tidak diperbaiki di npm. `exceljs` menarik banyak dependensi transitif. Berkas dibuka dengan benar di Microsoft Excel (diperiksa lewat COM: angka, format Rp, teks `=SUM` tetap teks). | `xlsx` (advisory), `exceljs` (berat, transitif). |
+| 2 | Export Excel: lazy-load | Modul pemetaan dan penulis dimuat dengan `import()` saat tombol ditekan (chunk 11 kB). | Bundle utama tidak membesar berarti (+0,6 kB untuk tombol). | Impor statis. |
+| 3 | Export Excel: lima lembar | Ringkasan, Absensi, Sesi, Keuangan Paket, Jam & Selisih Terapis. | Spesifikasi hanya menyebut "5 lembar". Workbook lama punya lima tab data (Ringkasan & Tren, Absensi Bulanan, Terapis & Selisih, SPP & Kehadiran, Pendapatan Dimuka & Accrual). Lima lembar ini memetakan isi yang sama ke data Fase 3. **Format belum divalidasi klinik** (spesifikasi §6). | Meniru nama tab lama persis. |
+| 4 | Export Excel: angka | Semua nominal disalin dari RPC (`report_finance_month`, dll.). Baris Total memakai ringkasan server, bukan penjumlahan di klien. | Aturan "uang dihitung di DB". Total ringkasan sudah memuat adjustment tanpa paket, jadi bisa berbeda dari jumlah baris paket. | Menjumlahkan di klien. |
+| 5 | Export Excel: izin | Tombol hanya untuk admin (P3), di Keuangan > Laporan. Finance tidak melihat tombol. | PHASE3_DECISIONS P3 dan matriks izin §10. | Membuka untuk finance. |
+| 6 | Dua metode layanan baru | `getMonthlyTherapistHours` dan `getMonthlyTherapistDiscrepancy` membungkus RPC yang sudah ada (0004), tanpa migrasi. | Kontrak sudah ada di `database.ts`. | Query langsung ke tabel (dilarang). |
+
+## Asumsi
+
+- Excel hanya diuji di Microsoft Excel (COM) dan parser ZIP/XML Python. LibreOffice dan Google Sheets belum dicoba.
+- Lembar "Sesi" memuat Nilai sesi (rupiah) karena hanya admin yang mengekspor.
+
+## Ditunda
+
+(diisi di akhir)

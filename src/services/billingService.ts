@@ -35,6 +35,8 @@ import type {
   ServiceCatalogItem,
   StopPackageInput,
   SubmitSessionV3Input,
+  TherapistDiscrepancy,
+  TherapistHoursRow,
   TherapistNotification,
   TherapistPackage,
   TherapistServiceInfo,
@@ -85,6 +87,8 @@ export const DB = {
     financeReport: "report_finance_month",
     clientLedger: "report_client_ledger",
     attendanceSummary: "report_attendance_summary",
+    therapistHours: "report_therapist_hours",
+    therapistDiscrepancy: "report_therapist_discrepancy",
     markNotificationsRead: "mark_notifications_read",
   },
 } as const satisfies {
@@ -266,6 +270,10 @@ export interface BillingService {
   ): Promise<MonthlyAttendanceV3>;
   getAttendanceSummary(year: number, month: number): Promise<AttendanceSummary>;
   getFinanceReport(year: number, month: number): Promise<MonthlyFinanceReport>;
+  /** Working minutes per therapist, Monday-Friday vs Saturday (no money). */
+  getMonthlyTherapistHours(year: number, month: number): Promise<TherapistHoursRow[]>;
+  /** Therapist report vs admin record per therapist, traceable to sessions (no money). */
+  getMonthlyTherapistDiscrepancy(year: number, month: number): Promise<TherapistDiscrepancy[]>;
   /** Without year/month: whole history. */
   getClientLedger(clientId: string, year?: number, month?: number): Promise<ClientLedger>;
 
@@ -310,6 +318,8 @@ export const BILLING_METHOD_NAMES = [
   "getMonthlyAttendanceV3",
   "getAttendanceSummary",
   "getFinanceReport",
+  "getMonthlyTherapistHours",
+  "getMonthlyTherapistDiscrepancy",
   "getClientLedger",
   "listTherapistNotifications",
 ] as const satisfies readonly (keyof BillingService)[];
@@ -805,6 +815,14 @@ export function createSupabaseBillingService(
     },
     async getFinanceReport(year, month) {
       return rpc(rpcName.financeReport, { p_month: monthStart(year, month) });
+    },
+    async getMonthlyTherapistHours(year, month) {
+      return rpc(rpcName.therapistHours, { p_month: monthStart(year, month) });
+    },
+    async getMonthlyTherapistDiscrepancy(year, month) {
+      return rpc(rpcName.therapistDiscrepancy, {
+        p_month: monthStart(year, month),
+      });
     },
     async getClientLedger(clientId, year, month) {
       return rpc(rpcName.clientLedger, {

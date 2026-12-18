@@ -4,6 +4,7 @@ import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
 import { FormModal, rupiah, useSubmissionId, value } from '../components/Form';
 import { Modal } from '../components/Modal';
 import { Badge } from '../components/Ui';
+import { ExportExcelButton } from '../components/ExportExcel';
 import { Lock } from 'lucide-react';
 import type { AccrualSummary, ClientLedgerEntry, FinanceReconciliation, MonthClosing, PackageLedgerRow } from '../types/domain';
 import { monthKey } from '../utils/calendar';
@@ -66,7 +67,7 @@ function Reconciliation({ r, openLabel, closeLabel }: { r: FinanceReconciliation
 }
 
 /** Empat KPI, buku besar per klien, closing, dan adjustment. Semua angka dari laporan server. */
-export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { title?: string; canClose?: boolean }) {
+export function FinanceReportPage({ title = 'Keuangan', canClose = false, canExport = false }: { title?: string; canClose?: boolean; canExport?: boolean }) {
   const { year, month, picker } = usePeriod();
   const { data, feedback, reload } = useResource(
     useCallback(
@@ -141,6 +142,7 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
               )}
             </div>
           )}
+          {canExport && <ExportExcelButton year={year} month={month} closedOn={closing ? closing.closed_at.slice(0, 10) : null} />}
           <h2 className="section-title">Buku besar per klien</h2>
           {clientIds.length === 0 && <NoRows />}
           {clientIds.map((id) => {
