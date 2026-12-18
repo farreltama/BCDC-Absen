@@ -486,3 +486,61 @@ it('rejects future hadir/ganti/hangus for admins but keeps izin/hutang and legac
     'FUTURE_SERVICE_DATE');
   await call('admin_correct_session', sid(602), await ver(sid(602)), ta, F, TW, today, 60, null, null, null, null, null);
 });
+
+it('reconciles a December payment for a November session and the 8 x 150.000 example (0007/0009)', async () => {
+  const S150 = sv(70);
+  const [K1, K2] = [c(70), c(71)];
+  const [PN, P8] = [pk(70), pk(71)];
+  await db.exec('reset role');
+  await db.query(`insert into public.clients(id,name) values ($1,'Klien Nov'),($2,'Klien 150')`, [K1, K2]);
+  await db.query(`insert into public.therapist_clients(therapist_id,client_id) values ($1,$2),($1,$3)`, [ta, K1, K2]);
+  const fee = (await db.query<{ f: number }>('select registration_fee f from public.clinic_settings')).rows[0].f;
+  await db.query('update public.clinic_settings set registration_fee=0'); // (d) "tanpa registrasi"
+  await as(admin);
+  await call('admin_save_service_type', S150, 'T150', 'Terapi 150', 'terapi', 'per_sesi', 150000, null, 0, null, true, true, true);
+  await call('admin_create_package', PN, K1, S150, 4, 60, '2026-11-01');
+  await call('admin_create_package', P8, K2, S150, 8, 60, '2026-12-01');
+  await db.exec('reset role');
+  await db.query('update public.clinic_settings set registration_fee=$1', [fee]);
+  await as(admin);
+
+  // (c) session in November, paid in December: both months balance, Dec opens with Nov's receivable.
+  await record(sid(700), PN, ta, K1, S150, '2026-11-10', 60, 'hadir');
+  await as(fin);
+  await json('record_package_payment', pay(700), K1, '2026-12-05', 150000, 'transfer', null, JSON.stringify([{ package_id: PN, amount: 150000 }]));
+  const [nov, dec] = [await finance('2026-11-01'), await finance('2026-12-01')];
+  expect([nov.reconciliation.difference, dec.reconciliation.difference]).toEqual([0, 0]);
+  const [pn11, pn12] = [pkgReport(nov, PN), pkgReport(dec, PN)];
+  expect([pn11.recognized, pn11.cash_in, pn11.receivable]).toEqual([150000, 0, 150000]);
+  expect([pn12.receivable_open, pn12.recognized, pn12.cash_in, pn12.receivable, pn12.deferred]).toEqual([150000, 0, 150000, 0, 0]);
+  expect([dec.summary.receivable_open, dec.summary.deferred_open]).toEqual([nov.summary.receivable, nov.summary.deferred]);
+
+  // (d) 8 x 150.000 without registration, 5 hadir + 1 hangus.
+  await as(admin);
+  await db.query(`select * from public.admin_bulk_schedule($1,$2,60,'{2026-12-07}')`, [P8, ta]);
+  for (const [i, d] of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'].entries())
+    await record(sid(710 + i), P8, ta, K2, S150, d, 60, 'hadir');
+  await record(sid(716), P8, ta, K2, S150, '2026-12-07', 0, 'hangus');
+  await as(fin);
+  await json('record_package_payment', pay(710), K2, '2026-12-08', 300000, 'transfer', null, JSON.stringify([{ package_id: P8, amount: 300000 }]));
+  let row = pkgReport(await finance('2026-12-01'), P8);
+  expect([row.recognized, row.receivable, row.deferred, row.remaining_billing]).toEqual([900000, 600000, 0, 900000]);
+  await json('record_package_payment', pay(711), K2, '2026-12-09', 700000, 'transfer', null, JSON.stringify([{ package_id: P8, amount: 700000 }]));
+  const dec2 = await finance('2026-12-01');
+  row = pkgReport(dec2, P8);
+  expect([row.recognized, row.receivable, row.deferred, row.remaining_billing]).toEqual([900000, 0, 100000, 200000]);
+  expect(dec2.reconciliation.difference).toBe(0);
+
+  // (e) ledger closing per package = monthly report balances.
+  for (const k of [K1, K2]) {
+    const ledger = await json('report_client_ledger', k, '2026-12-01');
+    for (const lp of ledger.packages) {
+      const rp = pkgReport(dec2, lp.package_id);
+      expect([lp.receivable, lp.deferred, lp.opening_balance]).toEqual([rp.receivable, rp.deferred, rp.receivable_open - rp.deferred_open]);
+    }
+  }
+  const l2 = await json('report_client_ledger', K2, '2026-12-01');
+  expect([l2.totals.debit, l2.totals.credit, l2.totals.closing_balance, l2.totals.deferred]).toEqual([900000, 1000000, -100000, 100000]);
+  const l1 = await json('report_client_ledger', K1, '2026-11-01');
+  expect(l1.packages[0].entries.map((e: any) => e.date)).toEqual(['2026-11-10']); // December payment excluded
+});

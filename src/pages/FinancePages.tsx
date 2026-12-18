@@ -126,7 +126,7 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false }: { ti
               diverifikasi atau bulan ditutup.
             </p>
           )}
-          <Reconciliation r={report.reconciliation} openLabel={`per ${prevEnd}`} closeLabel={`per ${monthEnd}`} />
+          {report.reconciliation && <Reconciliation r={report.reconciliation} openLabel={`per ${prevEnd}`} closeLabel={`per ${monthEnd}`} />}
           {canClose && (
             <div className="flex flex-wrap gap-2">
               {!closing && (

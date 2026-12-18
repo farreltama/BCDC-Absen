@@ -142,6 +142,10 @@ Dihitung **per paket**, lalu dijumlahkan, untuk bulan M:
 - **Piutang akhir M** = max(0, kumulatif Pendapatan Diakui − kumulatif Kas Masuk) per paket.
 - **Diterima di Muka akhir M** = max(0, kumulatif Kas Masuk − kumulatif Pendapatan Diakui) per paket.
 - Piutang paket A tidak boleh tertutup oleh kelebihan bayar paket B.
+- **Tampilan (rekonsiliasi Gelombang 1, 0007–0009):** Kas Masuk dan Pendapatan Diakui adalah **mutasi bulan M**. Piutang, Diterima di Muka (DdM), dan Sisa Tagihan adalah **saldo per akhir M**. Saldo awal (posisi akhir bulan sebelumnya) ditampilkan, dan berlaku: **Piutang awal − DdM awal + Diakui − Kas = Piutang akhir − DdM akhir** (dihitung dari mutasi paket). Adjustment lama tanpa paket ikut di kartu Mutasi tetapi tidak di saldo paket, sehingga ditampilkan terpisah. Sejak 0008 adjustment baru wajib punya paket (`ADJUSTMENT_PACKAGE_REQUIRED`).
+- **Sisa Tagihan** = nilai paket + registrasi + extra − Kas kumulatif. Ini info penagihan, bukan piutang akuntansi.
+- Dashboard menampilkan jumlah sesi pending bertanggal di M: angka bisa berubah sampai sesi diverifikasi atau bulan ditutup.
+- **Buku besar per klien** (`report_client_ledger(klien, M)`): hanya event sebelum akhir M, dikelompokkan per paket (layanan, bulan mulai, kuota). Isinya saldo awal, mutasi M (Debit = diakui, Kredit = kas), saldo berjalan, dan saldo akhir. Saldo akhir per paket sama dengan Piutang/DdM laporan bulanan.
 
 ### R11. Jam kerja terapis dan Selisih Terapis
 - **Jam kerja** = durasi aktual untuk Hadir, Ganti, Evaluasi, ditambah durasi jadwal awal untuk Hangus. Izin dan Hutang tidak dihitung. Pisahkan **Senin–Jumat** dan **Sabtu**.
@@ -158,7 +162,8 @@ Dihitung **per paket**, lalu dijumlahkan, untuk bulan M:
 ### R13. Koreksi dan closing
 - Sesi terverifikasi **boleh dikoreksi** (tanggal, durasi, jenis layanan) selama bulannya **belum di-closing**.
 - **Closing bulan** oleh admin: laporan bulan itu final dan terkunci (sesi, pembayaran, jadwal, realisasi).
-- Setelah closing, perubahan hanya lewat **adjustment** (alasan wajib, jejak audit, merujuk bulan yang ditutup).
+- Setelah closing, perubahan hanya lewat **adjustment** (alasan wajib, jejak audit, merujuk bulan yang ditutup). Sejak 0008 setiap adjustment baru wajib terhubung ke satu paket.
+- Sejak 0008 admin juga ditolak (`FUTURE_SERVICE_DATE`) saat mencatat, mengoreksi, atau memverifikasi sesi **hadir/ganti/hangus** bertanggal setelah hari ini (Asia/Jakarta), sama seperti terapis. Izin dan hutang tetap boleh bertanggal ke depan untuk admin. Data lama tidak diubah.
 
 ### R14. Evaluasi (kode E)
 Dijalankan di akhir setiap paket dan boleh berkala tiap kelipatan sesi tertentu (angka diatur admin di pengaturan klinik). Dicatat sebagai sesi tersendiri dan dihitung ke jam kerja. **D1, diputuskan 16 Desember 2026, ditegaskan 17 Desember 2026:** Evaluasi dibeli sebagai **paket Evaluasi tersendiri** (layanan E, Rp275.000 per unit, kuota = jumlah Evaluasi yang dibeli). Mencatat Evaluasi pada paket terapi atau konseling **ditolak server** (`EVALUATION_PACKAGE_REQUIRED`). Evaluasi tidak mengurangi kuota paket terapi dan tetap dihitung jam kerja. Registrasi tetap mengikuti aturan sekali seumur klien. Q2 terbuka hanya untuk durasi standar dan frekuensi berkala.

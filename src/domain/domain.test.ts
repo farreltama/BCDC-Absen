@@ -219,3 +219,21 @@ describe("money guard", () => {
     });
   });
 });
+
+describe("rekonsiliasi: paket 8 x 150.000 tanpa registrasi, 5 hadir + 1 hangus", () => {
+  const run = (cash: number) =>
+    accrueMonths([
+      { id: "p", rate: 150000, quota: 8, registrationFee: 0, startMonth: "2026-12",
+        months: [{ month: "2026-12", sessions: 6, cash }] },
+    ])["2026-12"];
+  it("bayar 300.000", () => {
+    const r = run(300000);
+    expect([r.recognized, r.receivable, r.deferred, r.remainingBilling]).toEqual([900000, 600000, 0, 900000]);
+    expect(reconcile(r).difference).toBe(0);
+  });
+  it("bayar 1.000.000", () => {
+    const r = run(1000000);
+    expect([r.receivable, r.deferred, r.remainingBilling]).toEqual([0, 100000, 200000]);
+    expect(reconcile(r).difference).toBe(0);
+  });
+});

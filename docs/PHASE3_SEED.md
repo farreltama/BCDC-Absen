@@ -85,6 +85,17 @@ Kas adalah per bulan tanggal diterima. Piutang dan Diterima di Muka dihitung kum
 | Jan D-E | Rp0 | Rp275.000 | Rp275.000 | Rp0 |
 | **Januari total** | **Rp1.200.000** | **Rp4.750.000** | **Rp1.375.000** | **Rp1.450.000** |
 
+### Saldo awal, Sisa Tagihan, dan rekonsiliasi (0007)
+
+Saldo awal adalah posisi akhir bulan sebelumnya. Berlaku: Piutang awal − DdM awal + Diakui − Kas = Piutang akhir − DdM akhir.
+
+| Bulan | Piutang awal | DdM awal | Diakui | Kas | Piutang akhir | DdM akhir | Sisa Tagihan Paket | Selisih | Sesi pending |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Desember 2026 | Rp0 | Rp0 | Rp1.275.000 | Rp4.900.000 | Rp0 | Rp3.625.000 | Rp1.100.000 | 0 | 0 |
+| Januari 2027 | Rp0 | Rp3.625.000 | Rp4.750.000 | Rp1.200.000 | Rp1.375.000 | Rp1.450.000 | Rp1.650.000 | 0 | 1 |
+
+Desember: 0 − 0 + 1.275.000 − 4.900.000 = −3.625.000 = 0 − 3.625.000. Januari: 0 − 3.625.000 + 4.750.000 − 1.200.000 = −75.000 = 1.375.000 − 1.450.000. Sisa Tagihan Desember Rp1.100.000 seluruhnya dari C-TW. Buku besar per klien untuk bulan yang sama memberi saldo akhir per paket yang identik dengan tabel di atas.
+
 D-K Januari = registrasi Rp200.000 + Rp300.000 + Rp375.000. C-TW Januari = tiga Hadir Rp675.000 + penghentian Rp1.125.000. Piutang C-TW mencakup registrasi Desember yang belum sepenuhnya tertutup kas.
 
 ## Ringkasan absensi kondisi dasar
