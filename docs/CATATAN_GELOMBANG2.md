@@ -12,6 +12,10 @@ Branch `fase3/gelombang2`, dibuat dari `fase3/finance-rekonsiliasi` (81adf79). R
 | 4 | Export Excel: angka | Semua nominal disalin dari RPC (`report_finance_month`, dll.). Baris Total memakai ringkasan server, bukan penjumlahan di klien. | Aturan "uang dihitung di DB". Total ringkasan sudah memuat adjustment tanpa paket, jadi bisa berbeda dari jumlah baris paket. | Menjumlahkan di klien. |
 | 5 | Export Excel: izin | Tombol hanya untuk admin (P3), di Keuangan > Laporan. Finance tidak melihat tombol. | PHASE3_DECISIONS P3 dan matriks izin §10. | Membuka untuk finance. |
 | 6 | Dua metode layanan baru | `getMonthlyTherapistHours` dan `getMonthlyTherapistDiscrepancy` membungkus RPC yang sudah ada (0004), tanpa migrasi. | Kontrak sudah ada di `database.ts`. | Query langsung ke tabel (dilarang). |
+| 7 | Grafik Dashboard: gambar | SVG buatan sendiri (`Charts.tsx`), tanpa library grafik. Setiap grafik punya tabel angka ("Lihat angka") dan legenda berisi kode, jam, dan persen, jadi warna bukan satu-satunya penanda. | Tidak menambah dependensi, ringan, bisa dibaca pembaca layar. | Recharts/Chart.js. |
+| 8 | Grafik Dashboard: sumber data | Migrasi baru `0010_dashboard_reports.sql`: `report_service_hours(p_month)` dan `report_attendance_trend(p_month, p_months default 6)`. Hanya jumlah dan menit, tanpa nominal, hanya admin/finance. | Jam kerja memakai fungsi `phase3_work_minutes` yang sama dengan laporan terapis, jadi aturan Hangus/Izin tidak digandakan di klien. Total menit per layanan = total menit per terapis (diuji). | Menghitung jam di klien dari daftar sesi. |
+| 9 | Tingkat kehadiran | Rumus A10 di `src/utils/charts.ts`: (Hadir+Ganti) ÷ (Hadir+Ganti+Izin+Hutang+Hangus). Bulan tanpa sesi = kosong (garis putus), bukan 0%. | A10 dan jujur terhadap data kosong. | Menampilkan 0%. |
+| 10 | Jangka tren | 6 bulan berakhir di bulan terpilih. | Cukup untuk melihat arah tanpa memadatkan grafik di HP. | 12 bulan. |
 
 ## Asumsi
 

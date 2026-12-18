@@ -12,6 +12,7 @@ import type {
   AdminRecordSessionV3Input,
   AdminSession,
   AttendanceSummary,
+  AttendanceTrendPoint,
   BulkScheduleInput,
   Client,
   ClientInput,
@@ -35,6 +36,7 @@ import type {
   ServiceCatalogItem,
   StopPackageInput,
   SubmitSessionV3Input,
+  ServiceHoursRow,
   TherapistDiscrepancy,
   TherapistHoursRow,
   TherapistNotification,
@@ -89,6 +91,8 @@ export const DB = {
     attendanceSummary: "report_attendance_summary",
     therapistHours: "report_therapist_hours",
     therapistDiscrepancy: "report_therapist_discrepancy",
+    serviceHours: "report_service_hours",
+    attendanceTrend: "report_attendance_trend",
     markNotificationsRead: "mark_notifications_read",
   },
 } as const satisfies {
@@ -272,6 +276,10 @@ export interface BillingService {
   getFinanceReport(year: number, month: number): Promise<MonthlyFinanceReport>;
   /** Working minutes per therapist, Monday-Friday vs Saturday (no money). */
   getMonthlyTherapistHours(year: number, month: number): Promise<TherapistHoursRow[]>;
+  /** Working minutes per service (donut). No money. */
+  getMonthlyServiceHours(year: number, month: number): Promise<ServiceHoursRow[]>;
+  /** Verified session counts per code for the `months` months ending at year/month, oldest first. */
+  getAttendanceTrend(year: number, month: number, months?: number): Promise<AttendanceTrendPoint[]>;
   /** Therapist report vs admin record per therapist, traceable to sessions (no money). */
   getMonthlyTherapistDiscrepancy(year: number, month: number): Promise<TherapistDiscrepancy[]>;
   /** Without year/month: whole history. */
@@ -320,6 +328,8 @@ export const BILLING_METHOD_NAMES = [
   "getFinanceReport",
   "getMonthlyTherapistHours",
   "getMonthlyTherapistDiscrepancy",
+  "getMonthlyServiceHours",
+  "getAttendanceTrend",
   "getClientLedger",
   "listTherapistNotifications",
 ] as const satisfies readonly (keyof BillingService)[];
@@ -822,6 +832,15 @@ export function createSupabaseBillingService(
     async getMonthlyTherapistDiscrepancy(year, month) {
       return rpc(rpcName.therapistDiscrepancy, {
         p_month: monthStart(year, month),
+      });
+    },
+    async getMonthlyServiceHours(year, month) {
+      return rpc(rpcName.serviceHours, { p_month: monthStart(year, month) });
+    },
+    async getAttendanceTrend(year, month, months = 6) {
+      return rpc(rpcName.attendanceTrend, {
+        p_month: monthStart(year, month),
+        p_months: months,
       });
     },
     async getClientLedger(clientId, year, month) {

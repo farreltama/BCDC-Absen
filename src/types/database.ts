@@ -1551,10 +1551,16 @@ isOneToOne: false
 "report_attendance_summary":
 { Args: { "p_month": string }; Returns: Json
                            },
+"report_attendance_trend":
+{ Args: { "p_month": string,"p_months"?: number }; Returns: Json
+                           },
 "report_client_ledger":
 { Args: { "p_client_id": string,"p_month"?: string }; Returns: Json
                            },
 "report_finance_month":
+{ Args: { "p_month": string }; Returns: Json
+                           },
+"report_service_hours":
 { Args: { "p_month": string }; Returns: Json
                            },
 "report_therapist_discrepancy":

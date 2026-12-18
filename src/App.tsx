@@ -23,6 +23,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default:
 const AttendancePage = lazy(() => import('./pages/AttendancePage').then((m) => ({ default: m.AttendancePage })));
 const ClientsPackagesPage = lazy(() => import('./pages/ClientsPackagesPage').then((m) => ({ default: m.ClientsPackagesPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const FinanceReportPage = lazy(() => import('./pages/FinancePages').then((m) => ({ default: m.FinanceReportPage })));
 const PaymentsPage = lazy(() => import('./pages/FinancePages').then((m) => ({ default: m.PaymentsPage })));
 const TherapistInputPage = lazy(() =>
@@ -219,7 +220,7 @@ function AuthenticatedShell() {
           {tabBar}
           {profile.role !== 'terapis' && (
             <>
-              {route.page === 'dashboard' && <FinanceReportPage title="Dashboard" />}
+              {route.page === 'dashboard' && <DashboardPage />}
               {route.page === 'klien' && <ClientsPackagesPage canEdit={profile.role === 'admin'} />}
               {route.page === 'absensi' && (
                 <AttendancePage readOnly={profile.role !== 'admin'} view={route.tab as AttendanceView | undefined} />

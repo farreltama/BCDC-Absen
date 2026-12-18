@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { dataService } from '../services/dataService';
 import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
 import { FormModal, rupiah, useSubmissionId, value } from '../components/Form';
@@ -67,7 +67,18 @@ function Reconciliation({ r, openLabel, closeLabel }: { r: FinanceReconciliation
 }
 
 /** Empat KPI, buku besar per klien, closing, dan adjustment. Semua angka dari laporan server. */
-export function FinanceReportPage({ title = 'Keuangan', canClose = false, canExport = false }: { title?: string; canClose?: boolean; canExport?: boolean }) {
+export function FinanceReportPage({
+  title = 'Keuangan',
+  canClose = false,
+  canExport = false,
+  renderExtra,
+}: {
+  title?: string;
+  canClose?: boolean;
+  canExport?: boolean;
+  /** Extra sections for the Dashboard, shown between the reconciliation and the ledger. */
+  renderExtra?: (period: { year: number; month: number }) => ReactNode;
+}) {
   const { year, month, picker } = usePeriod();
   const { data, feedback, reload } = useResource(
     useCallback(
@@ -142,6 +153,7 @@ export function FinanceReportPage({ title = 'Keuangan', canClose = false, canExp
               )}
             </div>
           )}
+          {renderExtra?.({ year, month })}
           {canExport && <ExportExcelButton year={year} month={month} closedOn={closing ? closing.closed_at.slice(0, 10) : null} />}
           <h2 className="section-title">Buku besar per klien</h2>
           {clientIds.length === 0 && <NoRows />}

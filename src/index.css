@@ -488,3 +488,25 @@ button.text-action:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Gelombang 2: grafik Dashboard ---------- */
+.dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.dash-grid > [role='alert'], .dash-grid > [role='status'] { grid-column: 1 / -1; }
+.chart-card { display: grid; gap: .5rem; align-content: start; padding: 1rem 1.1rem; background: var(--bcdc-surface); border: 1px solid var(--bcdc-line); border-radius: var(--radius-card); }
+.chart { margin: 0; display: grid; gap: .5rem; }
+.chart svg { width: 100%; height: auto; max-height: 260px; }
+.chart-grid { stroke: var(--bcdc-line); stroke-width: 1; }
+.chart-axis { font-size: 10px; fill: var(--bcdc-muted); }
+.chart-line { stroke: var(--bcdc-blue); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--bcdc-surface); stroke: var(--bcdc-blue); stroke-width: 2.5; }
+.chart-value { font-size: 10px; font-weight: 600; fill: var(--bcdc-ink); }
+.donut { grid-template-columns: minmax(0, 160px) minmax(0, 1fr); align-items: center; gap: 1rem; }
+.donut-total { font-size: 15px; font-weight: 700; fill: var(--bcdc-ink); }
+.legend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; font-size: .875rem; }
+.legend-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.legend-value { margin-left: auto; color: var(--bcdc-ink); }
+.swatch { width: .75rem; height: .75rem; border-radius: 3px; flex: none; }
+.chart-table summary { cursor: pointer; font-size: .8125rem; color: var(--bcdc-blue); min-height: 2rem; display: flex; align-items: center; }
+.export-box { display: grid; gap: .5rem; justify-items: start; }
+@media (max-width: 900px) { .dash-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .donut { grid-template-columns: minmax(0, 1fr); } .donut svg { max-width: 180px; margin: 0 auto; } }
