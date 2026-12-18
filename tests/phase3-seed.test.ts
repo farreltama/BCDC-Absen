@@ -78,6 +78,8 @@ it('loads the Product fixture twice and matches monthly KPIs, attendance and wor
     }
     expect([dec.summary.receivable_open, dec.summary.deferred_open, dec.summary.remaining_billing]).toEqual([0, 0, 1100000]);
     expect([jan.summary.receivable_open, jan.summary.deferred_open]).toEqual([0, 3625000]);
+    // docs/PHASE3_SEED.md: Sisa Tagihan Paket Januari = Rp1.650.000 (C-TW 1.100.000 + 275.000 + 275.000).
+    expect(jan.summary.remaining_billing).toBe(1650000);
     // (a)+(e): every seed month balances; ledger closing per package = monthly report.
     const feb = await finance('2027-02-01');
     expect(feb.reconciliation.difference).toBe(0);
