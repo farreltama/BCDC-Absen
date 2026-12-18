@@ -82,7 +82,13 @@ export function FinanceReportPage({
   const { year, month, picker } = usePeriod();
   const { data, feedback, reload } = useResource(
     useCallback(
-      () => Promise.all([dataService.getFinanceReport(year, month), dataService.listMonthClosings()]),
+      () =>
+        Promise.all([
+          dataService.getFinanceReport(year, month),
+          dataService.listMonthClosings(),
+          // Perbandingan bulan lalu hanya tampilan: bila gagal, kartu tetap tampil tanpa baris itu.
+          dataService.getFinanceReport(month === 1 ? year - 1 : year, month === 1 ? 12 : month - 1).catch(() => null),
+        ]),
       [year, month],
     ),
   );
@@ -126,6 +132,9 @@ export function FinanceReportPage({
                   <span className="kpi-sub num">
                     Saldo awal {rupiah(report.summary[k.open])}
                   </span>
+                )}
+                {k.kind === 'mutasi' && data[2] && (
+                  <span className="kpi-sub num">Bulan lalu {rupiah(data[2].summary[k.key])}</span>
                 )}
                 {'note' in k && <span className="kpi-sub">{k.note}</span>}
                 <span className="kpi-link">Rincian</span>

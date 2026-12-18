@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AttendanceSummaryRow, PackageScheduleEntry, TherapistPackage, TherapistSession } from '../types/domain';
-import { cellsByPackage, datesForWeekday, matchesPackageFilter, monthColumns, packageCounts, packagesForSession, replaceable, sessionChanges, summaryTotals, visiblePackages } from './calendar';
+import { cellsByPackage, datesForWeekday, matchesPackageFilter, monthColumns, packageCounts, packagesForSession, plainPendingSessions, replaceable, sessionChanges, summaryTotals, visiblePackages } from './calendar';
 
 const pkg = (id: string, start: string, remaining: number, status: TherapistPackage['status'] = 'aktif') =>
   ({ id, start_month: start, remaining_quota: remaining, status }) as TherapistPackage;
@@ -56,5 +56,27 @@ describe('kalender', () => {
     const list = [session('i', '2027-01-04', { attendance_code: 'izin' }), session('u', '2027-01-05', { attendance_code: 'hutang' }), session('g', '2027-01-06', { attendance_code: 'ganti', replaces_session_id: 'i' })];
     expect(replaceable(list, 'c').map((s) => s.id)).toEqual(['u']);
     expect(replaceable(list, 'c', 'g').map((s) => s.id)).toEqual(['i', 'u']);
+  });
+});
+
+describe('plainPendingSessions (verifikasi massal)', () => {
+  const base = {
+    id: 's', status: 'pending', deleted_at: null, package_id: 'p', overtime_minutes: null, attendance_code: 'hadir',
+    replaces_session_id: null, service_date: '2026-12-02',
+  } as unknown as Parameters<typeof plainPendingSessions>[0][number];
+  const make = (over: Record<string, unknown>) => ({ ...base, ...over }) as typeof base;
+
+  it('keeps only sessions that need no admin decision', () => {
+    const rows = [
+      make({ id: 'ok' }),
+      make({ id: 'verified', status: 'verified' }),
+      make({ id: 'overtime', overtime_minutes: 30 }),
+      make({ id: 'ganti-unlinked', attendance_code: 'ganti' }),
+      make({ id: 'ganti-linked', attendance_code: 'ganti', replaces_session_id: 'x' }),
+      make({ id: 'no-package', package_id: null }),
+      make({ id: 'closed', service_date: '2026-11-20' }),
+      make({ id: 'deleted', deleted_at: '2026-12-03T00:00:00Z' }),
+    ];
+    expect(plainPendingSessions(rows, new Set(['2026-11'])).map((s) => s.id)).toEqual(['ok', 'ganti-linked']);
   });
 });

@@ -147,3 +147,19 @@ export function sessionChanges(payload: Record<string, unknown>, names: (id: str
   const context = [after.service_date, after.client_id ? names(String(after.client_id)) : null].filter(Boolean).join(' · ');
   return context ? [context, ...changes] : changes;
 }
+
+/**
+ * Sesi menunggu yang "biasa": bisa diverifikasi tanpa keputusan admin. Sesi dengan kelebihan menit,
+ * Ganti tanpa tautan (D2), tanpa paket, atau di bulan yang sudah ditutup tetap diperiksa satu per satu.
+ */
+export function plainPendingSessions<T extends TherapistSession>(sessions: T[], closedMonths: ReadonlySet<string>): T[] {
+  return sessions.filter(
+    (s) =>
+      s.status === 'pending' &&
+      !s.deleted_at &&
+      s.package_id !== null &&
+      !s.overtime_minutes &&
+      !(s.attendance_code === 'ganti' && !s.replaces_session_id) &&
+      !closedMonths.has(s.service_date.slice(0, 7)),
+  );
+}

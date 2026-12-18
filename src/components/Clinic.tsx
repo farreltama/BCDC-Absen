@@ -1,12 +1,31 @@
-import { useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useEffect, useState, useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { uiError, years } from '../utils/ui';
 import { MONTH_NAMES_ID } from '../utils/recap';
 import { EmptyState, ErrorState, LoadingState } from './StateFeedback';
 
-export function usePeriod() {
+/** Periode dipakai bersama semua halaman (pemilih periode global): berpindah halaman tidak mengembalikan bulan. */
+const periodStore = (() => {
   const today = new Date();
-  const [year,setYear] = useState(today.getFullYear());
-  const [month,setMonth] = useState(today.getMonth() + 1);
+  let state = { year: today.getFullYear(), month: today.getMonth() + 1 };
+  const listeners = new Set<() => void>();
+  return {
+    get: () => state,
+    set(next: { year: number; month: number }) {
+      if (next.year === state.year && next.month === state.month) return;
+      state = next;
+      listeners.forEach((l) => l());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+})();
+
+export function usePeriod() {
+  const { year, month } = useSyncExternalStore(periodStore.subscribe, periodStore.get);
+  const setMonth = (m: number) => periodStore.set({ year, month: m });
+  const setYear = (y: number) => periodStore.set({ year: y, month });
   const billingMonth = year + '-' + String(month).padStart(2,'0');
   const picker = <div className="clinic-filters period-picker"><label>Bulan<select value={month} onChange={e=>setMonth(+e.target.value)}>
     {MONTH_NAMES_ID.map((name,i)=><option key={name} value={i+1}>{name}</option>)}</select></label>

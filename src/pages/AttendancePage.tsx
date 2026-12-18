@@ -2,6 +2,7 @@ import { Fragment, useCallback, useState } from 'react';
 import { dataService } from '../services/dataService';
 import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
 import { Modal } from '../components/Modal';
+import { BulkVerify } from '../components/BulkVerify';
 import { ScheduleEditor } from '../components/ScheduleEditor';
 import { LinkPackageForm, SessionCard, SessionForm, type SessionContext } from '../components/Sessions';
 import type { TherapistPackage, TherapistSession } from '../types/domain';
@@ -12,6 +13,7 @@ import {
   monthColumns,
   monthKey,
   packageCounts,
+  plainPendingSessions,
   summaryTotals,
   visiblePackages,
   weekdayOf,
@@ -125,6 +127,13 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
 
       {view !== 'kalender' && !readOnly && (
         <>
+          {view === 'verifikasi' && (
+            <BulkVerify
+              sessions={plainPendingSessions(pending, closedMonths)}
+              flagged={pending.length - plainPendingSessions(pending, closedMonths).length}
+              done={reload}
+            />
+          )}
           {(view === 'verifikasi' ? pending : unlinked).length === 0 && <NoRows />}
           {(view === 'verifikasi' ? pending : unlinked).map((s) =>
             view === 'verifikasi' ? (
