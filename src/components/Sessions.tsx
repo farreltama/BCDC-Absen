@@ -18,11 +18,14 @@ import { Badge, CodeChip, ServiceTag } from './Ui';
 const pastOnlyCodes: AttendanceCode[] = ['hadir', 'ganti', 'hangus'];
 const isFutureFor = (code: AttendanceCode, date: string) => pastOnlyCodes.includes(code) && !!date && date > getJakartaTodayIsoDate();
 
-function FutureDateNote({ date }: { date: string }) {
+function FutureDateNote({ date, form }: { date: string; form?: boolean }) {
   return (
     <p className="form-note" role="note">
-      Tanggal {formatDateId(date)} belum terjadi. Hadir, Ganti, dan Hangus hanya bisa dicatat atau diverifikasi untuk hari ini atau
-      sebelumnya. Untuk rencana sesi, gunakan Jadwal. Izin dan Hutang tetap bisa dicatat.
+      Tanggal {formatDateId(date)} belum terjadi.{' '}
+      {form
+        ? 'Yang bisa dicatat sekarang hanya Izin atau Hutang.'
+        : 'Hadir, Ganti, dan Hangus baru bisa diverifikasi mulai tanggal itu. Koreksi tanggalnya bila sesi sudah diberikan lebih awal.'}{' '}
+      Untuk merencanakan sesi, gunakan Jadwal.
     </p>
   );
 }
@@ -216,10 +219,19 @@ export function SessionForm({
   done: () => void;
 }) {
   const id = useSubmissionId();
-  const [code, setCode] = useState<AttendanceCode>(session?.attendance_code ?? (replaces ? 'ganti' : 'hadir'));
-  const [chosenDate, setChosenDate] = useState(date);
   const today = getJakartaTodayIsoDate();
-  const future = isFutureFor(code, chosenDate);
+  const [chosenDate, setChosenDate] = useState(date);
+  const futureDate = !!chosenDate && chosenDate > today;
+  // A date that has not happened yet only allows Izin/Hutang (FUTURE_SERVICE_DATE).
+  const allowedCodes = futureDate ? codes.filter((c) => !pastOnlyCodes.includes(c)) : codes;
+  const [code, setCode] = useState<AttendanceCode>(() => {
+    const initial = session?.attendance_code ?? (replaces ? 'ganti' : 'hadir');
+    return isFutureFor(initial, date) ? 'izin' : initial;
+  });
+  const pickDate = (next: string) => {
+    setChosenDate(next);
+    if (isFutureFor(code, next)) setCode('izin');
+  };
   const clientId = session?.client_id ?? pkg?.client_id ?? '';
   const serviceId = session?.service_type_id ?? pkg?.service_type_id ?? '';
   const counselling = context.services.find((x) => x.id === serviceId)?.category === 'konseling';
@@ -257,10 +269,10 @@ export function SessionForm({
           required
           value={chosenDate}
           max={pastOnlyCodes.includes(code) ? today : undefined}
-          onChange={(e) => setChosenDate(e.target.value)}
+          onChange={(e) => pickDate(e.target.value)}
         />
       </label>
-      {future && <FutureDateNote date={chosenDate} />}
+      {futureDate && <FutureDateNote date={chosenDate} form />}
       <label>
         Terapis
         <select name="therapist" required defaultValue={session?.therapist_id ?? ''}>
@@ -277,7 +289,7 @@ export function SessionForm({
       <label>
         Kode
         <select value={code} onChange={(e) => setCode(e.target.value as AttendanceCode)}>
-          {codes.map((c) => (
+          {allowedCodes.map((c) => (
             <option key={c} value={c}>
               {codeLabels[c]}
             </option>

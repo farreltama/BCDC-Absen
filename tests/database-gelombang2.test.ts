@@ -187,3 +187,29 @@ it('keeps the Evaluasi reminder away from therapists and free of money', async (
   await as(admin);
   expect(JSON.stringify(await json('report_evaluation_due'))).not.toMatch(/price|rate"|value|amount|fee|total/i);
 });
+
+it('ignores sessions dated after today in the Evaluasi reminder (0013)', async () => {
+  await db.exec('reset role');
+  const today = (await db.query<{ d: string }>('select public.phase3_today()::text d')).rows[0].d;
+  const ahead = iso(new Date(Date.parse(`${today}T00:00:00Z`) + 9 * 86400000));
+  const C6 = id(2, 6), P6 = id(5, 10);
+  await db.query(`insert into public.clients(id,name,parent_phone) values ($1,'Klien Masa Depan','0816')`, [C6]);
+  await db.query(`insert into public.therapist_clients(therapist_id,client_id) values ($1,$2)`, [ta, C6]);
+  await as(admin);
+  await call('admin_create_package', P6, C6, TW, 2, 60, monthOf(ago(today, 3)));
+  await record(30, P6, ta, C6, TW, ago(today, 3), 60);
+  await record(31, P6, ta, C6, TW, ago(today, 2), 60);
+  // A legacy row from before 0008: the second session was saved with a future date.
+  await db.exec('reset role; alter table public.sessions disable trigger phase3_admin_future_guard');
+  await db.query('update public.sessions set service_date=$1 where id=$2', [ahead, sid(31)]);
+  await db.exec('alter table public.sessions enable trigger phase3_admin_future_guard');
+  await as(admin);
+  expect((await json('report_evaluation_due')).filter((r: any) => r.client_id === C6)).toEqual([]);
+  // Once the date is corrected to one that has passed, the package counts as finished.
+  await db.exec('reset role');
+  await db.query('update public.sessions set service_date=$1 where id=$2', [ago(today, 1), sid(31)]);
+  await as(admin);
+  const due = (await json('report_evaluation_due')).filter((r: any) => r.client_id === C6);
+  expect(due).toHaveLength(1);
+  expect(due[0]).toMatchObject({ reason: 'akhir_paket', package_id: P6, last_session_date: ago(today, 1) });
+});

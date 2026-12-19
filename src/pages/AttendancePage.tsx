@@ -18,7 +18,7 @@ import {
   visiblePackages,
   weekdayOf,
 } from '../utils/calendar';
-import { formatDateId, getTodayIsoDate } from '../utils/recap';
+import { formatDateId, getJakartaTodayIsoDate, getTodayIsoDate } from '../utils/recap';
 import { CodeChip, QuotaBeads, ServiceTag } from '../components/Ui';
 
 const DAY_SHORT = ['Mg', 'Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb'];
@@ -386,9 +386,18 @@ export function AttendancePage({ readOnly = false, view = 'kalender' }: { readOn
             <SessionCard key={s.id} session={s} context={context} />
           ))}
           {cell(detail.pkg.id, detail.date).sessions.length === 0 && <p>Belum ada sesi.</p>}
+          {!readOnly && detail.date > getJakartaTodayIsoDate() && (
+            <p className="muted">
+              Tanggal ini belum terjadi. Untuk merencanakan sesi, atur di{' '}
+              <button type="button" className="link-number" onClick={() => setDetail({ kind: 'schedule', pkg: detail.pkg })}>
+                Jadwal paket
+              </button>
+              .
+            </p>
+          )}
           {!readOnly && !closedMonths.has(detail.date.slice(0, 7)) && (
             <details>
-              <summary>Catat hasil</summary>
+              <summary>{detail.date > getJakartaTodayIsoDate() ? 'Catat Izin/Hutang' : 'Catat hasil'}</summary>
               <SessionForm
                 context={context}
                 pkg={detail.pkg}
