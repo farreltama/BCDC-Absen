@@ -225,6 +225,10 @@ details.clinic-item[open] > summary::before { transform: rotate(45deg); }
 .clinic-form fieldset { border: 1px solid var(--bcdc-line); border-radius: var(--radius-control); padding: .75rem; display: flex; flex-direction: column; gap: .6rem; }
 .clinic-form legend { padding: 0 .3rem; font-size: .8125rem; font-weight: 700; }
 .clinic-form > p { margin: 0; font-size: .8125rem; color: var(--bcdc-muted); }
+.clinic-form p.form-note {
+  padding: .6rem .8rem; border-radius: var(--radius-control);
+  background: var(--status-hutang-bg); color: var(--status-hutang); font-weight: 500;
+}
 .clinic-form p[role="alert"], .clinic-page > p[role="alert"], .clinic-item p[role="alert"] {
   margin: 0; padding: .6rem .8rem; border-radius: var(--radius-control);
   background: var(--status-hangus-bg); color: var(--status-hangus); font-size: .8125rem; font-weight: 500;

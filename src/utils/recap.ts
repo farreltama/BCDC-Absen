@@ -122,6 +122,11 @@ export function formatDateId(dateStr: string): string {
   return `${d} ${MONTH_NAMES_ID[m - 1] ?? m} ${y}`;
 }
 
+/** Hari ini menurut WIB (Asia/Jakarta), sama dengan phase3_today() di database. */
+export function getJakartaTodayIsoDate(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
 export function getTodayIsoDate(): string {
   const now = new Date();
   const y = now.getFullYear();

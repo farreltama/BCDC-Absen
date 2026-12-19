@@ -1,7 +1,8 @@
 const messages: Record<string, string> = {
   ADMIN_SELF_PROTECTED: "Anda tidak dapat menonaktifkan akun sendiri.",
   LAST_ADMIN: "Minimal satu akun admin harus tetap aktif.",
-  FUTURE_SERVICE_DATE: "Sesi hanya dapat dicatat setelah diberikan.",
+  FUTURE_SERVICE_DATE:
+    "Tanggal sesi belum terjadi. Hadir, Ganti, dan Hangus hanya bisa dicatat atau diverifikasi untuk hari ini atau tanggal sebelumnya (WIB). Untuk rencana sesi, gunakan Jadwal.",
   INVALID_THERAPIST: "Terapis harus aktif.",
   INVALID_CLIENT: "Klien harus aktif.",
   INVALID_SERVICE_TYPE: "Layanan tidak sesuai untuk tindakan ini.",

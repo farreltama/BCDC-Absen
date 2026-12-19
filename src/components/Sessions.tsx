@@ -9,10 +9,23 @@ import type {
   TherapistSession,
 } from '../types/domain';
 import { codeLabels, codes, replaceable } from '../utils/calendar';
-import { formatDateId } from '../utils/recap';
+import { formatDateId, getJakartaTodayIsoDate } from '../utils/recap';
 import { useAction } from './Clinic';
 import { ActionForm, useSubmissionId, value } from './Form';
 import { Badge, CodeChip, ServiceTag } from './Ui';
+
+/** Kode yang hanya boleh bertanggal hari ini atau sebelumnya (FUTURE_SERVICE_DATE di database). */
+const pastOnlyCodes: AttendanceCode[] = ['hadir', 'ganti', 'hangus'];
+const isFutureFor = (code: AttendanceCode, date: string) => pastOnlyCodes.includes(code) && !!date && date > getJakartaTodayIsoDate();
+
+function FutureDateNote({ date }: { date: string }) {
+  return (
+    <p className="form-note" role="note">
+      Tanggal {formatDateId(date)} belum terjadi. Hadir, Ganti, dan Hangus hanya bisa dicatat atau diverifikasi untuk hari ini atau
+      sebelumnya. Untuk rencana sesi, gunakan Jadwal. Izin dan Hutang tetap bisa dicatat.
+    </p>
+  );
+}
 
 export interface SessionContext {
   clients: Client[];
@@ -87,7 +100,7 @@ export function SessionCard({ session: s, context, showClient }: { session: Ther
               Catat pengganti
             </button>
           )}
-          {s.attendance_code === 'hutang' && !replacement && (
+          {s.attendance_code === 'hutang' && !replacement && !isFutureFor('hangus', s.service_date) && (
             <button
               type="button"
               disabled={busy}
@@ -173,6 +186,7 @@ function VerifyForm({ session: s, context, done }: { session: TherapistSession; 
         {context.clients.find((c) => c.id === s.client_id)?.name} · {formatDateId(s.service_date)} · {codeLabels[s.attendance_code]} ·{' '}
         {s.duration_minutes} menit
       </p>
+      {isFutureFor(s.attendance_code, s.service_date) && <FutureDateNote date={s.service_date} />}
       {needsLink && <ReplacesSelect options={replaceable(context.sessions, s.client_id, s.id)} />}
       {counselling && !!s.overtime_minutes && (
         <label>
@@ -203,6 +217,9 @@ export function SessionForm({
 }) {
   const id = useSubmissionId();
   const [code, setCode] = useState<AttendanceCode>(session?.attendance_code ?? (replaces ? 'ganti' : 'hadir'));
+  const [chosenDate, setChosenDate] = useState(date);
+  const today = getJakartaTodayIsoDate();
+  const future = isFutureFor(code, chosenDate);
   const clientId = session?.client_id ?? pkg?.client_id ?? '';
   const serviceId = session?.service_type_id ?? pkg?.service_type_id ?? '';
   const counselling = context.services.find((x) => x.id === serviceId)?.category === 'konseling';
@@ -234,8 +251,16 @@ export function SessionForm({
     >
       <label>
         Tanggal
-        <input type="date" name="date" required defaultValue={date} />
+        <input
+          type="date"
+          name="date"
+          required
+          value={chosenDate}
+          max={pastOnlyCodes.includes(code) ? today : undefined}
+          onChange={(e) => setChosenDate(e.target.value)}
+        />
       </label>
+      {future && <FutureDateNote date={chosenDate} />}
       <label>
         Terapis
         <select name="therapist" required defaultValue={session?.therapist_id ?? ''}>

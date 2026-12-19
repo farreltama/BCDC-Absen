@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeMonthlyRecap, formatMinutes, getMonthDateRange } from './recap';
+import { computeMonthlyRecap, formatMinutes, getJakartaTodayIsoDate, getMonthDateRange } from './recap';
 import type { SessionWithDetails } from '../types/domain';
 
 function makeSession(overrides: Partial<SessionWithDetails>): SessionWithDetails {
@@ -108,5 +108,13 @@ describe('computeMonthlyRecap (sesuai kontrak MVP)', () => {
   it('memformat menit ke jam dan menit', () => {
     expect(formatMinutes(45)).toBe('45 menit');
     expect(formatMinutes(105)).toBe('105 menit (1 jam 45 mnt)');
+  });
+});
+
+describe('getJakartaTodayIsoDate', () => {
+  it('uses WIB, not UTC or the browser zone', () => {
+    // 2026-12-19 17:30 UTC is already 2026-12-20 00:30 WIB.
+    expect(getJakartaTodayIsoDate(new Date('2026-12-19T17:30:00Z'))).toBe('2026-12-20');
+    expect(getJakartaTodayIsoDate(new Date('2026-12-19T16:59:00Z'))).toBe('2026-12-19');
   });
 });

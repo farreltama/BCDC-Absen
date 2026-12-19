@@ -5,7 +5,7 @@ import { Intro, NoRows, usePeriod, useResource } from '../components/Clinic';
 import { FormModal, value } from '../components/Form';
 import type { TherapistSession } from '../types/domain';
 import { codeLabels } from '../utils/calendar';
-import { formatDateId } from '../utils/recap';
+import { formatDateId, getJakartaTodayIsoDate } from '../utils/recap';
 import { Badge, ServiceTag } from '../components/Ui';
 import { Pencil, Trash2 } from 'lucide-react';
 
@@ -109,7 +109,7 @@ export function TherapistSessionsPage() {
         >
           <label>
             Tanggal
-            <input type="date" name="date" required defaultValue={editing.service_date} />
+            <input type="date" name="date" required defaultValue={editing.service_date} max={getJakartaTodayIsoDate()} />
           </label>
           <label>
             Kode
