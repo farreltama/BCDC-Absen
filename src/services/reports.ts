@@ -6,7 +6,7 @@ import type {
   RevenueRow,
   SessionWithDetails,
 } from "../types/domain";
-import { toFriendlyError } from "./errors";
+import { knownErrorCode, toFriendlyError } from "./errors";
 import {
   createUnsupportedBillingService,
   type BillingService,
@@ -192,7 +192,12 @@ export function withMonthlyReports(base: BaseService): DataService {
             args,
           );
         } catch (error) {
-          throw new Error(toFriendlyError(error));
+          // Keep the business code: the UI still branches on it (HAS_HISTORY opens the second delete step).
+          const code = knownErrorCode(error);
+          throw Object.assign(
+            new Error(toFriendlyError(error)),
+            code ? { code } : {},
+          );
         }
       };
     },

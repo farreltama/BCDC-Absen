@@ -1098,3 +1098,35 @@ it("signs out a resigned therapist and keeps the friendly reason", async () => {
   );
   expect(signOut).toHaveBeenCalled();
 });
+
+it("keeps HAS_HISTORY recognisable so the delete dialog can open its second step", async () => {
+  const preview = {
+    packages: 1,
+    sessions: 1,
+    schedules: 0,
+    payments: 1,
+    closed_months: [],
+  };
+  const { service, requests } = setup([
+    new Response(
+      JSON.stringify({
+        code: "P0001",
+        message: "HAS_HISTORY: Klien sudah punya riwayat.",
+      }),
+      { status: 400, headers: { "Content-Type": "application/json" } },
+    ),
+    preview,
+    null,
+  ]);
+  const error = await service.deleteClientRecord("client-1").catch((e) => e);
+  expect(isKnownError(error, "HAS_HISTORY")).toBe(true);
+  expect(error.message).toBe(toFriendlyError("HAS_HISTORY"));
+  expect(await service.getDeletePreview("client", "client-1")).toEqual(preview);
+  await service.deleteWithHistory("client", "client-1");
+  expect(requests.map((r) => r.url.split("/rpc/")[1])).toEqual([
+    "admin_delete_client",
+    "admin_delete_preview",
+    "admin_delete_with_history",
+  ]);
+  expect(requests[2].body).toEqual({ p_kind: "client", p_id: "client-1" });
+});
