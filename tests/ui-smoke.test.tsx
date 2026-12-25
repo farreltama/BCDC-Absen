@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ServiceDonut, TrendChart } from '../src/components/Charts';
-import { DeleteDialog } from '../src/components/DeleteDialog';
+import { DeleteDialog, HistoryConfirm } from '../src/components/DeleteDialog';
 import { matchesDeleteName } from '../src/utils/deleteName';
 import { trendSeries } from '../src/utils/charts';
 import type { AttendanceTrendPoint, ServiceHoursRow } from '../src/types/domain';
@@ -95,5 +95,24 @@ describe('DeleteDialog', () => {
     expect(matchesDeleteName(' klien  kertas ', 'Klien Kertas')).toBe(true);
     for (const typed of ['', ' ', 'Klien', 'Klien Kertas 2']) expect(matchesDeleteName(typed, 'Klien Kertas')).toBe(false);
     expect(matchesDeleteName('', '')).toBe(false);
+  });
+});
+
+describe('Konfirmasi ulang hapus beserta riwayat', () => {
+  const preview = { packages: 2, sessions: 11, schedules: 0, payments: 3, closed_months: ['2026-10-01', '2026-11-01'] };
+  it('merinci yang ikut hilang, menyebut bulan tertutup, dan mengunci tombol sampai disetujui', () => {
+    const html = renderToStaticMarkup(<HistoryConfirm preview={preview} remove={async () => {}} done={() => {}} />);
+    expect(html).toContain('2 paket beserta tagihannya');
+    expect(html).toContain('11 sesi absensi');
+    expect(html).toContain('3 pembayaran');
+    expect(html).not.toContain('0 jadwal');
+    expect(html).toContain('Oktober 2026, November 2026');
+    expect(html).toMatch(/<button type="submit" class="primary danger" disabled="">Ya, hapus beserta riwayatnya<\/button>/);
+  });
+  it('tetap memperingatkan bila hitungannya nol (data hanya tercatat sebagai pembuat)', () => {
+    const none = { packages: 0, sessions: 0, schedules: 0, payments: 0, closed_months: [] };
+    const html = renderToStaticMarkup(<HistoryConfirm preview={none} remove={async () => {}} done={() => {}} />);
+    expect(html).toContain('akan hilang selamanya');
+    expect(html).not.toContain('sudah ditutup');
   });
 });

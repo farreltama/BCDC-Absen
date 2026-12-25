@@ -195,6 +195,8 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
       {dialog?.kind === 'delete' && (
         <DeleteDialog
           what="Klien"
+          kind="client"
+          id={dialog.client.id}
           name={dialog.client.name}
           effect="Data klien hilang beserta daftar terapis yang diizinkan."
           remove={() => dataService.deleteClientRecord(dialog.client.id)}

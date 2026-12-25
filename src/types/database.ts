@@ -1174,8 +1174,14 @@ isOneToOne: false
 "admin_delete_client":
 { Args: { "p_client_id": string }; Returns: undefined
                            },
+"admin_delete_preview":
+{ Args: { "p_id": string,"p_kind": string }; Returns: Json
+                           },
 "admin_delete_service_type":
 { Args: { "p_service_type_id": string }; Returns: undefined
+                           },
+"admin_delete_with_history":
+{ Args: { "p_id": string,"p_kind": string }; Returns: undefined
                            },
 "admin_link_session_to_package":
 { Args: { "p_expected_updated_at": string,"p_package_id": string,"p_session_id": string }; Returns: {
@@ -1473,6 +1479,9 @@ isOneToOne: false
                            },
 "phase3_check_therapist":
 { Args: { "p_client_id": string,"p_therapist_id": string }; Returns: undefined
+                           },
+"phase3_delete_scope":
+{ Args: { "p_id": string,"p_kind": string }; Returns: Record<string, unknown>
                            },
 "phase3_get_session":
 { Args: { "p_expected_updated_at": string,"p_own": boolean,"p_session_id": string }; Returns: {

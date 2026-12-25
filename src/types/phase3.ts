@@ -90,6 +90,18 @@ export interface ServiceCatalogInput {
 }
 
 /** Clinic settings (admin, finance). Values are editable, never hard-coded. */
+export type DeleteKind = 'client' | 'service' | 'account';
+
+/** What a delete with history would remove (admin_delete_preview). Counts only. */
+export interface DeletePreview {
+  packages: number;
+  sessions: number;
+  schedules: number;
+  payments: number;
+  /** YYYY-MM-01 of closed months whose reports would change. */
+  closed_months: string[];
+}
+
 export interface ClinicSettings {
   registration_fee: number;
   /** Evaluation every N sessions; null disables the reminder. */

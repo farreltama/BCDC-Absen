@@ -26,4 +26,14 @@ do $$ begin
   if not exists(select 1 from auth.users where id=current_setting('ci.used')::uuid) then
     raise exception 'Login akun yang punya riwayat hilang.'; end if;
 end $$;
+-- 0015: setelah konfirmasi ulang, akun yang punya riwayat juga bisa dihapus beserta login-nya.
+set role authenticated;
+select public.admin_delete_preview('account',current_setting('ci.used')::uuid);
+select public.admin_delete_with_history('account',current_setting('ci.used')::uuid);
+reset role;
+do $$ begin
+  if exists(select 1 from auth.users where id=current_setting('ci.used')::uuid)
+    or exists(select 1 from public.sessions where therapist_id=current_setting('ci.used')::uuid) then
+    raise exception 'Akun atau riwayatnya masih ada.'; end if;
+end $$;
 \echo Hapus akun: OK

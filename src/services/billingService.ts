@@ -21,7 +21,9 @@ import type {
   ClinicSettings,
   CreateAdjustmentInput,
   CreatePackageInput,
+  DeleteKind,
   DeletePendingSessionInput,
+  DeletePreview,
   EvaluationDue,
   LinkSessionToPackageInput,
   MonthClosing,
@@ -99,6 +101,8 @@ export const DB = {
     deleteClient: "admin_delete_client",
     deleteService: "admin_delete_service_type",
     deleteAccount: "admin_delete_account",
+    deletePreview: "admin_delete_preview",
+    deleteWithHistory: "admin_delete_with_history",
   },
 } as const satisfies {
   tables: Record<string, DbRelation>;
@@ -210,6 +214,10 @@ export interface BillingService {
   deleteServiceCatalogItem(id: string): Promise<void>;
   /** Removes the profile and its login. */
   deleteAccount(id: string): Promise<void>;
+  /** What deleteWithHistory would remove (0015). */
+  getDeletePreview(kind: DeleteKind, id: string): Promise<DeletePreview>;
+  /** Removes the data and its whole history. Only after a second confirmation. */
+  deleteWithHistory(kind: DeleteKind, id: string): Promise<void>;
 
   // Packages and initial schedule
   listPackages(filter?: {
@@ -316,6 +324,8 @@ export const BILLING_METHOD_NAMES = [
   "deleteClientRecord",
   "deleteServiceCatalogItem",
   "deleteAccount",
+  "getDeletePreview",
+  "deleteWithHistory",
   "listPackages",
   "listTherapistPackages",
   "createPackage",
@@ -529,6 +539,12 @@ export function createSupabaseBillingService(
     },
     async deleteAccount(id) {
       await rpc(rpcName.deleteAccount, { p_user_id: id });
+    },
+    async getDeletePreview(kind, id) {
+      return rpc(rpcName.deletePreview, { p_kind: kind, p_id: id });
+    },
+    async deleteWithHistory(kind, id) {
+      await rpc(rpcName.deleteWithHistory, { p_kind: kind, p_id: id });
     },
 
     async listPackages(filter) {

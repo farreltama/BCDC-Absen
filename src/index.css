@@ -248,7 +248,8 @@ button.primary.danger:hover:not(:disabled) { background: #9f1239; }
   display: flex; gap: .6rem; padding: .75rem .85rem; border: 1px solid #fecdd3; border-radius: var(--radius-control);
   background: #fff1f2; color: #9f1239; font-size: .875rem; line-height: 1.45;
 }
-.danger-note p { margin: 0; }
+.danger-note ul { margin: .35rem 0 0; padding-left: 1.1rem; list-style: disc; }
+.clinic-dialog .clinic-form + .clinic-form { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--bcdc-line); }
 .danger-note svg { flex-shrink: 0; margin-top: .1rem; }
 button.text-action {
   min-height: 2.5rem; display: inline-flex; align-items: center;

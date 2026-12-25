@@ -12,6 +12,7 @@ export function ActionForm({
   done,
   label = 'Simpan',
   danger = false,
+  quiet = false,
   disabled = false,
 }: {
   children: ReactNode;
@@ -20,6 +21,8 @@ export function ActionForm({
   done: () => void;
   label?: string;
   danger?: boolean;
+  /** Tombol sekunder. */
+  quiet?: boolean;
   disabled?: boolean;
 }) {
   const { run, busy, message } = useAction();
@@ -34,7 +37,7 @@ export function ActionForm({
     <form className="clinic-form" onSubmit={submit}>
       {children}
       {message && <p role="alert">{message}</p>}
-      <button type="submit" className={danger ? 'primary danger' : 'primary'} disabled={busy || disabled}>
+      <button type="submit" className={danger ? 'primary danger' : quiet ? 'btn-secondary' : 'primary'} disabled={busy || disabled}>
         {busy ? 'Menyimpan…' : label}
       </button>
     </form>

@@ -253,8 +253,11 @@ export function SettingsPage() {
       {editor?.kind === 'service-delete' && (
         <DeleteDialog
           what="Layanan"
+          kind="service"
+          id={editor.row.id}
           name={editor.row.name}
           effect="Layanan ini hilang beserta tarifnya."
+          historyNote="Pembayaran yang dibagi dengan paket layanan lain tidak dihapus, hanya dikurangi bagian layanan ini."
           remove={() => dataService.deleteServiceCatalogItem(editor.row.id)}
           deactivate={
             editor.row.is_active ? () => dataService.updateServiceCatalogItem(editor.row.id, { is_active: false }) : undefined
@@ -266,8 +269,15 @@ export function SettingsPage() {
       {editor?.kind === 'account-delete' && (
         <DeleteDialog
           what="Akun"
+          kind="account"
+          id={editor.row.id}
           name={editor.row.display_name}
           effect="Akun dan login-nya hilang, sehingga orang ini tidak bisa masuk lagi."
+          historyNote={
+            editor.row.role === 'terapis'
+              ? 'Kuota paket klien kembali bertambah dan pendapatan dari sesi itu berkurang. Data klien, paket, dan pembayarannya tetap ada.'
+              : 'Paket, pembayaran, dan verifikasi yang pernah dicatat akun ini tetap ada karena milik klien. Pencatatnya diganti menjadi akun Anda.'
+          }
           remove={() => dataService.deleteAccount(editor.row.id)}
           deactivate={working(editor.row) ? () => dataService.setActive(editor.row.id, false) : undefined}
           onClose={() => edit(null)}
