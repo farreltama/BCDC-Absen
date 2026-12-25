@@ -1168,6 +1168,15 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"admin_delete_account":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
+"admin_delete_client":
+{ Args: { "p_client_id": string }; Returns: undefined
+                           },
+"admin_delete_service_type":
+{ Args: { "p_service_type_id": string }; Returns: undefined
+                           },
 "admin_link_session_to_package":
 { Args: { "p_expected_updated_at": string,"p_package_id": string,"p_session_id": string }; Returns: {
               "admin_note": string | null,

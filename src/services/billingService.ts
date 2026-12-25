@@ -96,6 +96,9 @@ export const DB = {
     attendanceTrend: "report_attendance_trend",
     evaluationDue: "report_evaluation_due",
     markNotificationsRead: "mark_notifications_read",
+    deleteClient: "admin_delete_client",
+    deleteService: "admin_delete_service_type",
+    deleteAccount: "admin_delete_account",
   },
 } as const satisfies {
   tables: Record<string, DbRelation>;
@@ -202,6 +205,12 @@ export interface BillingService {
     patch: Partial<ClientInput> & { is_active?: boolean },
   ): Promise<Client>;
 
+  // Permanent delete (0014): only for data without history, otherwise HAS_HISTORY.
+  deleteClientRecord(id: string): Promise<void>;
+  deleteServiceCatalogItem(id: string): Promise<void>;
+  /** Removes the profile and its login. */
+  deleteAccount(id: string): Promise<void>;
+
   // Packages and initial schedule
   listPackages(filter?: {
     clientId?: string;
@@ -304,6 +313,9 @@ export const BILLING_METHOD_NAMES = [
   "updateClinicSettings",
   "createClientRecord",
   "updateClientRecord",
+  "deleteClientRecord",
+  "deleteServiceCatalogItem",
+  "deleteAccount",
   "listPackages",
   "listTherapistPackages",
   "createPackage",
@@ -507,6 +519,16 @@ export function createSupabaseBillingService(
       return single(
         client.from(t.clients).update(patch).eq("id", id).select("*").single(),
       );
+    },
+
+    async deleteClientRecord(id) {
+      await rpc(rpcName.deleteClient, { p_client_id: id });
+    },
+    async deleteServiceCatalogItem(id) {
+      await rpc(rpcName.deleteService, { p_service_type_id: id });
+    },
+    async deleteAccount(id) {
+      await rpc(rpcName.deleteAccount, { p_user_id: id });
     },
 
     async listPackages(filter) {

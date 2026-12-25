@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { dataService } from '../services/dataService';
 import { Intro, NoRows, useAction, useResource } from '../components/Clinic';
+import { DeleteDialog } from '../components/DeleteDialog';
 import { ActionForm, FormModal, rupiah, useSubmissionId, value } from '../components/Form';
 import { Modal } from '../components/Modal';
 import { ScheduleEditor } from '../components/ScheduleEditor';
@@ -18,7 +19,7 @@ const paymentTones = { belum_bayar: 'danger', cicilan: 'warning', lunas: 'succes
 type Dialog =
   | { kind: 'package'; client?: Client }
   | { kind: 'pay' | 'history'; client: Client }
-  | { kind: 'client'; client: Client }
+  | { kind: 'client' | 'delete'; client: Client }
   | { kind: 'stop' | 'schedule'; client: Client; pkg: ClientPackage };
 
 export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) {
@@ -48,7 +49,7 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
   const rows = clients
     .filter((c) => !needle || `${c.name} ${c.parent_phone ?? ''}`.toLowerCase().includes(needle))
     .map((client) => ({ client, list: packages.filter((p) => p.client_id === client.id && matchesPackageFilter(p, filter)) }))
-    .filter((r) => r.list.length > 0 || filter === 'semua');
+    .filter((r) => filter === 'semua' || (r.list.length > 0 && (filter !== 'aktif' || r.client.is_active)));
   const close = () => setDialog(null);
   const done = () => {
     close();
@@ -90,6 +91,7 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
                 {client.parent_phone || 'Telepon belum diisi'}, daftar {formatDateId((client.registered_on ?? client.created_at).slice(0, 10))}
               </p>
             </div>
+            {!client.is_active && <Badge>Nonaktif</Badge>}
           </div>
           <div className="actions">
             {canEdit && (
@@ -108,6 +110,11 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
             <button type="button" onClick={() => setDialog({ kind: 'history', client })}>
               Riwayat bayar
             </button>
+            {canEdit && (
+              <button type="button" className="danger" onClick={() => setDialog({ kind: 'delete', client })}>
+                Hapus
+              </button>
+            )}
           </div>
           {list.map((p) => (
             <div key={p.id} className="pkg-row">
@@ -184,6 +191,19 @@ export function ClientsPackagesPage({ canEdit = false }: { canEdit?: boolean }) 
         <Modal title={dialog.client.name} onClose={close}>
           <ClientForm client={dialog.client} therapists={therapists} assignments={assignments} done={done} />
         </Modal>
+      )}
+      {dialog?.kind === 'delete' && (
+        <DeleteDialog
+          what="Klien"
+          name={dialog.client.name}
+          effect="Data klien hilang beserta daftar terapis yang diizinkan."
+          remove={() => dataService.deleteClientRecord(dialog.client.id)}
+          deactivate={
+            dialog.client.is_active ? () => dataService.updateClientRecord(dialog.client.id, { is_active: false }) : undefined
+          }
+          onClose={close}
+          done={done}
+        />
       )}
       {dialog?.kind === 'stop' && (
         <FormModal
@@ -485,6 +505,7 @@ function ClientForm({
   assignments: TherapistClient[];
   done: () => void;
 }) {
+  const [active, setActive] = useState(client.is_active);
   const current = assignments.filter((a) => a.client_id === client.id).map((a) => a.therapist_id);
   return (
     <ActionForm
@@ -493,7 +514,7 @@ function ClientForm({
         await dataService.updateClientRecord(client.id, {
           name: value(f, 'name'),
           parent_phone: value(f, 'phone'),
-          is_active: f.has('active'),
+          is_active: active,
         });
         const next = f.getAll('therapist').map(String);
         for (const t of next) if (!current.includes(t)) await dataService.assignClient(t, client.id);
@@ -509,8 +530,13 @@ function ClientForm({
         <input name="phone" type="tel" required defaultValue={client.parent_phone ?? ''} />
       </label>
       <label>
-        <input type="checkbox" name="active" defaultChecked={client.is_active} /> Klien aktif
+        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Klien aktif
       </label>
+      {client.is_active && !active && (
+        <p className="form-note">
+          Klien nonaktif tidak bisa ditambah paket atau dicatat sesi baru. Riwayatnya tetap tersimpan. Klien ini tampil di Status “Semua”.
+        </p>
+      )}
       <fieldset>
         <legend>Terapis yang diizinkan</legend>
         {therapists.map((t) => (

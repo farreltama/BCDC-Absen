@@ -74,9 +74,6 @@ export function TherapistReports({ year, month }: { year: number; month: number 
 
           <article className="chart-card">
             <h2 className="section-title">Selisih Terapis</h2>
-            <p className="muted">
-              Selisih = catatan admin − laporan terapis, dalam menit. Buka nama terapis untuk melihat sesi penyusunnya.
-            </p>
             {data[1].length === 0 && <p className="muted">Belum ada sesi untuk dibandingkan bulan ini.</p>}
             {data[1].map((t) => (
               <details key={t.therapist_id} className="clinic-item">

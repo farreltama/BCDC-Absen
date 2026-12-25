@@ -20,7 +20,6 @@ export function DashboardCharts({ year, month }: { year: number; month: number }
         <>
           <article className="chart-card">
             <h2 className="section-title">Tren kehadiran</h2>
-            <p className="muted">6 bulan sampai {MONTH_NAMES_ID[month - 1]} {year}. Hadir + Ganti dibagi semua hasil sesi terverifikasi.</p>
             <TrendChart series={trendSeries(data[0])} />
           </article>
           <article className="chart-card">

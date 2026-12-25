@@ -3,6 +3,10 @@ const messages: Record<string, string> = {
   LAST_ADMIN: "Minimal satu akun admin harus tetap aktif.",
   FUTURE_SERVICE_DATE:
     "Tanggal sesi belum terjadi. Hadir, Ganti, dan Hangus hanya bisa dicatat atau diverifikasi untuk hari ini atau tanggal sebelumnya (WIB). Untuk rencana sesi, gunakan Jadwal.",
+  HAS_HISTORY:
+    "Data ini sudah punya riwayat sehingga tidak dapat dihapus. Nonaktifkan saja.",
+  SELF_DELETE: "Anda tidak dapat menghapus akun sendiri.",
+  RECORD_NOT_FOUND: "Data tidak ditemukan. Muat ulang halaman.",
   INVALID_THERAPIST: "Terapis harus aktif.",
   INVALID_CLIENT: "Klien harus aktif.",
   INVALID_SERVICE_TYPE: "Layanan tidak sesuai untuk tindakan ini.",

@@ -92,6 +92,12 @@ jobs:
       - name: Uji kerahasiaan nominal (lokal)
         if: steps.gate.outputs.migrations == 'true' && steps.gate.outputs.seed == 'true'
         run: npm run qa:confidentiality
+      # Auth asli (bukan tiruan PGlite): membuktikan fungsi boleh menghapus baris auth.users.
+      - name: Uji hapus akun (lokal)
+        if: steps.gate.outputs.migrations == 'true' && steps.gate.outputs.seed == 'true'
+        run: |
+          eval "$(supabase status -o env | sed -E 's/^([A-Z_]+)=(.*)$/export \1="\2"/')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f scripts/ci-delete-account.sql
       - name: Hentikan Supabase lokal
         if: always() && steps.gate.outputs.migrations == 'true'
         run: supabase stop --no-backup

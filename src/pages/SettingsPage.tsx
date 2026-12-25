@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { dataService } from '../services/dataService';
 import { Intro, NoRows, useAction, useResource } from '../components/Clinic';
+import { DeleteDialog } from '../components/DeleteDialog';
 import { FormModal, rupiah, value } from '../components/Form';
 import { Tabs } from '../components/Tabs';
 import { PortalSimulation } from '../components/PortalSimulation';
@@ -21,13 +22,15 @@ const categories: Record<ServiceCategory, string> = { terapi: 'Terapi', konselin
 type Editor =
   | { kind: 'service'; row?: ServiceCatalogItem }
   | { kind: 'profile'; row?: Profile }
-  | { kind: 'password' | 'active' | 'resign'; row: Profile };
+  | { kind: 'service-active' | 'service-delete'; row: ServiceCatalogItem }
+  | { kind: 'password' | 'active' | 'resign' | 'account-delete'; row: Profile };
 
 const working = (p: Profile) => p.is_active && p.employment_status !== 'resign';
 
 export function SettingsPage() {
   const [tab, setTab] = useState<string>('layanan');
   const [editor, edit] = useState<Editor | null>(null);
+  const [status, setStatus] = useState<'aktif' | 'nonaktif' | 'semua'>('aktif');
   const { data, feedback, reload } = useResource(
     useCallback(
       () => Promise.all([dataService.listServiceCatalog(), dataService.listProfiles(), dataService.getClinicSettings()]),
@@ -40,8 +43,10 @@ export function SettingsPage() {
     reload();
   };
   if (!data) return feedback;
-  const [services, profiles, settings] = data;
-  const people = profiles.filter((p) => (tab === 'terapis' ? p.role === 'terapis' : p.role !== 'terapis'));
+  const [catalog, profiles, settings] = data;
+  const shown = (active: boolean) => status === 'semua' || active === (status === 'aktif');
+  const services = catalog.filter((s) => shown(s.is_active));
+  const people = profiles.filter((p) => (tab === 'terapis' ? p.role === 'terapis' : p.role !== 'terapis') && shown(working(p)));
 
   return (
     <section className="clinic-page">
@@ -61,13 +66,24 @@ export function SettingsPage() {
                 ? 'Akun terapis dibuat admin dengan username dan kata sandi.'
                 : 'Akun admin dan finance.'}
           </p>
-          <button type="button" className="primary" onClick={() => edit({ kind: tab === 'layanan' ? 'service' : 'profile' })}>
-            <Plus className="h-4 w-4" aria-hidden /> Tambah {tab === 'layanan' ? 'layanan' : 'akun'}
-          </button>
+          <div className="clinic-filters">
+            <label>
+              Status
+              <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+                <option value="aktif">Aktif</option>
+                <option value="nonaktif">Nonaktif</option>
+                <option value="semua">Semua</option>
+              </select>
+            </label>
+            <button type="button" className="primary" onClick={() => edit({ kind: tab === 'layanan' ? 'service' : 'profile' })}>
+              <Plus className="h-4 w-4" aria-hidden /> Tambah {tab === 'layanan' ? 'layanan' : 'akun'}
+            </button>
+          </div>
         </div>
       )}
 
-      {tab === 'layanan' && (
+      {tab === 'layanan' && services.length === 0 && <NoRows />}
+      {tab === 'layanan' && services.length > 0 && (
         <div className="table-scroll">
           <table className="data-table">
             <thead>
@@ -109,17 +125,11 @@ export function SettingsPage() {
                       <button type="button" onClick={() => edit({ kind: 'service', row: s })}>
                         Ubah
                       </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void run(async () => {
-                            await dataService.updateServiceCatalogItem(s.id, { is_active: !s.is_active });
-                            reload();
-                          })
-                        }
-                      >
+                      <button type="button" onClick={() => edit({ kind: 'service-active', row: s })}>
                         {s.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                      <button type="button" className="danger" onClick={() => edit({ kind: 'service-delete', row: s })}>
+                        Hapus
                       </button>
                     </div>
                   </td>
@@ -180,6 +190,9 @@ export function SettingsPage() {
                           <button type="button" onClick={() => edit({ kind: 'active', row: p })}>
                             {working(p) ? 'Nonaktifkan' : 'Aktifkan'}
                           </button>
+                          <button type="button" className="danger" onClick={() => edit({ kind: 'account-delete', row: p })}>
+                            Hapus
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -222,6 +235,45 @@ export function SettingsPage() {
       )}
 
       {editor?.kind === 'service' && <ServiceForm row={editor.row} onClose={() => edit(null)} done={done} />}
+      {editor?.kind === 'service-active' && (
+        <FormModal
+          title={`${editor.row.is_active ? 'Nonaktifkan' : 'Aktifkan'} · ${editor.row.name}`}
+          onClose={() => edit(null)}
+          done={done}
+          label="Ya, lanjutkan"
+          save={() => dataService.updateServiceCatalogItem(editor.row.id, { is_active: !editor.row.is_active })}
+        >
+          <p>
+            {editor.row.is_active
+              ? 'Layanan ini tidak bisa dipakai untuk paket baru, dan sesi baru pada paket yang masih berjalan juga ditolak. Riwayatnya tetap tersimpan.'
+              : 'Layanan ini bisa dipakai kembali untuk paket dan sesi baru.'}
+          </p>
+        </FormModal>
+      )}
+      {editor?.kind === 'service-delete' && (
+        <DeleteDialog
+          what="Layanan"
+          name={editor.row.name}
+          effect="Layanan ini hilang beserta tarifnya."
+          remove={() => dataService.deleteServiceCatalogItem(editor.row.id)}
+          deactivate={
+            editor.row.is_active ? () => dataService.updateServiceCatalogItem(editor.row.id, { is_active: false }) : undefined
+          }
+          onClose={() => edit(null)}
+          done={done}
+        />
+      )}
+      {editor?.kind === 'account-delete' && (
+        <DeleteDialog
+          what="Akun"
+          name={editor.row.display_name}
+          effect="Akun dan login-nya hilang, sehingga orang ini tidak bisa masuk lagi."
+          remove={() => dataService.deleteAccount(editor.row.id)}
+          deactivate={working(editor.row) ? () => dataService.setActive(editor.row.id, false) : undefined}
+          onClose={() => edit(null)}
+          done={done}
+        />
+      )}
       {editor?.kind === 'profile' && (
         <FormModal
           title={editor.row ? 'Ubah akun' : 'Tambah akun'}

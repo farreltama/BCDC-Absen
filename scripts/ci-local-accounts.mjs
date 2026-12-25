@@ -26,7 +26,7 @@ export function usernameToEmail(value) {
   return `${encoded}@accounts.bcdc.invalid`;
 }
 
-const usernames = ['seed.admin', 'seed.finance', 'seed.terapis-a', 'seed.terapis-b', 'seed.resign'];
+const usernames = ['seed.admin', 'seed.finance', 'seed.terapis-a', 'seed.terapis-b', 'seed.resign', 'ci.hapus'];
 const password = randomBytes(24).toString('base64url');
 
 for (const username of usernames) {

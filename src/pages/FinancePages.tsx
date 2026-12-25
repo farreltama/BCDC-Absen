@@ -71,12 +71,15 @@ export function FinanceReportPage({
   title = 'Keuangan',
   canClose = false,
   canExport = false,
+  showReconciliation = true,
   renderExtra,
 }: {
   title?: string;
   canClose?: boolean;
   canExport?: boolean;
-  /** Extra sections for the Dashboard, shown between the reconciliation and the ledger. */
+  /** Dashboard menyembunyikan keterangan metode dan kotak Rekonsiliasi; keduanya tetap ada di Keuangan. */
+  showReconciliation?: boolean;
+  /** Extra sections for the Dashboard, shown above the ledger. */
   renderExtra?: (period: { year: number; month: number }) => ReactNode;
 }) {
   const { year, month, picker } = usePeriod();
@@ -111,7 +114,7 @@ export function FinanceReportPage({
 
   return (
     <section className="clinic-page">
-      <Intro title={title} subtitle={`${period}. Angka keuangan memakai metode akrual, dihitung per paket.`}>
+      <Intro title={title} subtitle={showReconciliation && `${period}. Angka keuangan memakai metode akrual, dihitung per paket.`}>
         {closing ? (
           <p role="status">
             <Lock className="h-3.5 w-3.5" aria-hidden /> Ditutup {formatDateId(closing.closed_at.slice(0, 10))}
@@ -147,7 +150,7 @@ export function FinanceReportPage({
               diverifikasi atau bulan ditutup.
             </p>
           )}
-          {report.reconciliation && <Reconciliation r={report.reconciliation} openLabel={`per ${prevEnd}`} closeLabel={`per ${monthEnd}`} />}
+          {showReconciliation && report.reconciliation && <Reconciliation r={report.reconciliation} openLabel={`per ${prevEnd}`} closeLabel={`per ${monthEnd}`} />}
           {canClose && (
             <div className="flex flex-wrap gap-2">
               {!closing && (

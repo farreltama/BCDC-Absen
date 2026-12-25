@@ -4,6 +4,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ServiceDonut, TrendChart } from '../src/components/Charts';
+import { DeleteDialog } from '../src/components/DeleteDialog';
+import { matchesDeleteName } from '../src/utils/deleteName';
 import { trendSeries } from '../src/utils/charts';
 import type { AttendanceTrendPoint, ServiceHoursRow } from '../src/types/domain';
 
@@ -77,5 +79,21 @@ describe('ServiceDonut', () => {
     const shares = [...html.matchAll(/· ([0-9.]+)%/g)].map((m) => Number(m[1]));
     expect(shares.reduce((a, b) => a + b, 0)).toBeGreaterThan(99.5);
     expect(shares.reduce((a, b) => a + b, 0)).toBeLessThan(100.5);
+  });
+});
+
+describe('DeleteDialog', () => {
+  it('memperingatkan bahwa data hilang dan mengunci tombol sampai nama diketik', () => {
+    const html = renderToStaticMarkup(
+      <DeleteDialog what="Klien" name="Klien Kertas" effect="Ikut hilang." remove={async () => {}} onClose={() => {}} done={() => {}} />,
+    );
+    expect(html).toContain('tidak bisa dikembalikan');
+    expect(html).toContain('Ketik “Klien Kertas” untuk melanjutkan');
+    expect(html).toMatch(/<button type="submit" class="primary danger" disabled="">Hapus permanen<\/button>/);
+  });
+  it('hanya menerima nama lengkap; huruf besar dan spasi ganda diabaikan', () => {
+    expect(matchesDeleteName(' klien  kertas ', 'Klien Kertas')).toBe(true);
+    for (const typed of ['', ' ', 'Klien', 'Klien Kertas 2']) expect(matchesDeleteName(typed, 'Klien Kertas')).toBe(false);
+    expect(matchesDeleteName('', '')).toBe(false);
   });
 });

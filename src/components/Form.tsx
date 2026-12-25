@@ -11,26 +11,30 @@ export function ActionForm({
   save,
   done,
   label = 'Simpan',
+  danger = false,
+  disabled = false,
 }: {
   children: ReactNode;
+  /** Mengembalikan `false` berarti belum selesai: `done` tidak dipanggil. */
   save: (f: FormData) => Promise<unknown>;
   done: () => void;
   label?: string;
+  danger?: boolean;
+  disabled?: boolean;
 }) {
   const { run, busy, message } = useAction();
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     void run(async () => {
-      await save(f);
-      done();
+      if ((await save(f)) !== false) done();
     });
   }
   return (
     <form className="clinic-form" onSubmit={submit}>
       {children}
       {message && <p role="alert">{message}</p>}
-      <button type="submit" className="primary" disabled={busy}>
+      <button type="submit" className={danger ? 'primary danger' : 'primary'} disabled={busy || disabled}>
         {busy ? 'Menyimpan…' : label}
       </button>
     </form>

@@ -28,6 +28,15 @@ Branch `fase3/gelombang2`, dibuat dari `fase3/finance-rekonsiliasi` (81adf79). R
 | 20 | Sisa desain v2: ditunda | Panel detail klien (tabel + panel samping), bar komposisi pembayaran (alokasi per paket), toggle di Pengaturan beserta kunci "Dipakai N paket", font Figtree/Bahnschrift lokal, pemilih periode di bar atas, side sheet verifikasi dengan tab Semua/Biasa/Perlu dicek. | Butuh state seleksi atau data baru, restrukturisasi header, atau berkas font berlisensi yang harus diunduh dari pihak ketiga. Bukan inti MVP. Tampilan kartu yang ada sudah memuat informasi yang sama. | — |
 | 21 | Google Sheets | **Koneksi akun tidak dibuat** (butuh akun Google klinik oleh user). Disediakan tombol "CSV untuk Google Sheets": ZIP berisi lima CSV (UTF-8 BOM, sel teks berawalan `= + - @` diberi tanda `'` agar tidak jadi rumus) yang diimpor lewat File > Impor. | Spesifikasi §6 meminta cakupan OAuth sesempit mungkin, dan itu butuh proyek OAuth dan persetujuan. CSV memberi manfaat yang sama tanpa rahasia atau akun. | Sinkron otomatis dengan akun layanan (rahasia di klien dilarang). |
 
+## Tambahan 25 Desember 2026
+
+| No | Topik | Keputusan | Alasan | Alternatif |
+|---|---|---|---|---|
+| 22 | Hapus klien, layanan, akun terapis, akun admin/finance | Migrasi `0014_delete_unused_master_data.sql`: `admin_delete_client`, `admin_delete_service_type`, `admin_delete_account` (admin saja). Data tanpa riwayat dihapus permanen beserta daftar terapis, tarif, atau login-nya. Data dengan riwayat ditolak (`HAS_HISTORY`) dan dialog menawarkan Nonaktifkan. "Riwayat" ditentukan foreign key, bukan daftar manual. Akun sendiri tidak bisa dihapus. | Sesi, pembayaran, dan bulan yang sudah ditutup tidak boleh kehilangan induknya. Satu transaksi SQL: tidak ada hapus setengah jalan dan Edge Function tidak perlu dideploy ulang. | Menghapus berantai sampai transaksi; menghapus lewat Edge Function. |
+| 23 | Peringatan hapus dan nonaktif | Dialog merah, nama harus diketik lengkap. Nonaktifkan layanan kini memakai konfirmasi. Menonaktifkan klien menampilkan peringatan. | Permintaan user. | Konfirmasi Ya/Tidak. |
+| 24 | Data nonaktif | Pengaturan punya filter Status (awal: Aktif). Klien nonaktif tidak tampil di Status "Aktif" dan berlabel Nonaktif di status lain. | Data simulasi yang hanya bisa dinonaktifkan tidak lagi memenuhi daftar. | Selalu tampil. |
+| 25 | Teks Dashboard | Dihapus dari Dashboard: keterangan metode akrual, kotak Rekonsiliasi, keterangan Tren kehadiran, dan rumus Selisih Terapis (mengubah keputusan 13). Halaman Keuangan tetap menampilkan Rekonsiliasi dan peringatan "Tidak seimbang". | Permintaan user. Rekonsiliasi masih dibutuhkan sebelum closing. | Menghapus juga dari Keuangan. |
+
 ## Rancangan sinkron Google Sheets (belum dibuat)
 
 Titik integrasi: `src/utils/exportWorkbook.ts` (`buildMonthlySheets`) sudah menghasilkan lima lembar sebagai baris sel murni, jadi lapisan sinkron cukup memetakan `SheetData[]` ke `spreadsheets.values.update`.

@@ -8,6 +8,7 @@ export function DashboardPage() {
   return (
     <FinanceReportPage
       title="Dashboard"
+      showReconciliation={false}
       renderExtra={(period) => (
         <>
           <EvaluationReminders />
