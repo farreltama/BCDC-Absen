@@ -17,7 +17,11 @@ begin
     execute replace(def,' FOR EACH ROW EXECUTE ',
       ' FOR EACH ROW WHEN (current_setting(''bcdc.purge'',true) is distinct from ''on'') EXECUTE ');
   end loop;
-  if (select count(*) from pg_trigger where not tgisinternal and tgqual is not null)<>9 then
+  -- Count only our own: Supabase ships storage/realtime triggers that also have a WHEN clause.
+  if (select count(*) from pg_trigger where not tgisinternal and tgqual is not null
+      and tgname in ('phase3_session_guard','phase3_session_charge','phase3_standalone_evaluation_guard',
+        'phase3_admin_future_guard','phase3_schedule_guard','phase3_payment_guard','phase3_legacy_payment_guard',
+        'phase3_allocation_guard','trg_schedule_audit'))<>9 then
     raise exception 'Penjaga hapus tidak lengkap terpasang.';
   end if;
 end $$;
